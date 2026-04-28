@@ -1,8 +1,10 @@
 # Uni_Vision — Deep Technical Backend Walkthrough
 
 > **Last Updated:** 2025-06-24  
-> **Codebase Version:** Post-Phase 8 (Self-Assembling Autonomous Pipeline)  
+> **Codebase Version:** Post-Phase 8 (Manual Mode — LLM Removed)  
 > **Total Source Files:** ~135 Python files across 15 packages  
+
+> ⚠️ **MANUAL MODE:** All references to Gemma 4 E2B, Navarasa 2.0 7B, and Ollama in this document are historical. LLM code paths now return heuristic/rule-based fallbacks. Ollama is no longer a runtime dependency.
 > **Test Suite:** 309 tests (288 pass, 21 skip)
 
 ---
@@ -594,7 +596,7 @@ Functions for pre-flight VRAM accounting:
 
 Runs all sub-checks concurrently via `asyncio.gather`:
 - GPU telemetry (pynvml)
-- Ollama reachability (`/api/tags` probe, 3s timeout)
+- UniMind Swarm reachability (Groq key pool: ready/cooling/banned snapshot)
 - Database connectivity (`SELECT 1`, 3s timeout)
 - Camera stream status
 

@@ -12,8 +12,8 @@ export function CodePanel() {
     <div className="flex h-full flex-col gap-4 p-5">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-slate-100">Generated Python</h2>
-          <p className="text-sm text-slate-500">AI-generated pipeline code from your graph.</p>
+          <h2 className="text-lg font-semibold text-stone-900">Generated Python</h2>
+          <p className="text-sm text-stone-500">AI-generated pipeline code from your graph.</p>
         </div>
         <CodeToolbar />
       </div>
@@ -25,7 +25,7 @@ export function CodePanel() {
           ))}
         </div>
       )}
-      <div className="min-h-0 flex-1 overflow-hidden rounded-xl border border-slate-700/40">
+      <div className="min-h-0 flex-1 overflow-hidden rounded-xl border border-orange-200">
         <Editor
           defaultLanguage="python"
           options={{ minimap: { enabled: false }, fontSize: 13, readOnly: true }}

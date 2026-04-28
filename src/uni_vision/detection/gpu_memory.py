@@ -18,10 +18,8 @@ Implements:
    fit within Region C.
 
 3. **Memory fence** (spec §5.5) — hard synchronisation barrier
-   between the vision workspace (Region C) and the LLM workspace
-   (Regions A + B).  The fence asserts Region C VRAM is fully
-   reclaimed and calls ``torch.cuda.empty_cache()`` before LLM
-   inference begins.
+   that asserts VRAM is fully reclaimed and calls
+   ``torch.cuda.empty_cache()`` before the next inference pass begins.
 
 4. **OOM recovery** — if a CUDA OOM is caught during a forward pass
    the offload manager immediately falls back to CPU execution and
@@ -36,10 +34,6 @@ At each event the pipeline calls:
         vehicles = vehicle_detector.detect(image)
         plates   = plate_detector.detect_in_roi(image, vehicle_bbox)
     # ← on exit, models are released and VRAM is reclaimed
-
-Before LLM inference:
-
-    gpu_mem.assert_memory_fence()
 """
 
 from __future__ import annotations

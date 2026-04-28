@@ -1,4 +1,4 @@
-"""Tests for the VRAM budget enforcer."""
+"""Tests for the VRAM budget enforcer (UniMind Swarm hosted LLM + local CV)."""
 
 from __future__ import annotations
 
@@ -14,10 +14,11 @@ class TestComputeBudget:
         report = compute_budget()
         assert report.fits is True
         assert report.ceiling_mb == 8192
-        assert report.total_allocated_mb == 6024
-        assert report.headroom_mb == 2168
-        assert report.quantization == "Q4_K_M"
-        assert report.context_window_tokens == 4096
+        # total = LLM(6600) + KV(384) + CV(2048) + SYS(512) = 9544
+        assert report.total_allocated_mb == 9544
+        # swap peak = max(6600+384, 2048) + 512 = 7496
+        assert report.peak_allocated_mb == 7496
+        assert report.headroom_mb == 8192 - 7496
 
     def test_budget_regions_add_up(self):
         from uni_vision.monitoring.vram_budget import compute_budget
@@ -34,36 +35,33 @@ class TestComputeBudget:
     def test_budget_exceeds_ceiling(self):
         from uni_vision.monitoring.vram_budget import compute_budget
 
-        report = compute_budget(ceiling_mb=4096)
+        report = compute_budget(ceiling_mb=2000)
         assert report.fits is False
         assert report.headroom_mb < 0
 
     def test_low_headroom_warning(self):
         from uni_vision.monitoring.vram_budget import compute_budget
 
-        # Set ceiling just barely above total to trigger warning
-        report = compute_budget(ceiling_mb=7300)
+        # swap peak = 7496; ceiling 7600 → headroom = 104 (< 256 threshold)
+        report = compute_budget(ceiling_mb=7600)
         assert report.fits is True
         assert any("Headroom critically low" in w for w in report.warnings)
-
-    def test_high_context_warning(self):
-        from uni_vision.monitoring.vram_budget import compute_budget
-
-        report = compute_budget(context_tokens=8192)
-        assert any("Context window" in w for w in report.warnings)
 
     def test_custom_regions(self):
         from uni_vision.monitoring.vram_budget import compute_budget
 
         report = compute_budget(
             ceiling_mb=16384,
-            llm_weights_mb=8000,
-            kv_cache_mb=2000,
-            vision_workspace_mb=2000,
-            system_overhead_mb=1000,
+            llm_weights_mb=2000,
+            kv_cache_mb=256,
+            vision_workspace_mb=4096,
+            system_overhead_mb=1024,
         )
-        assert report.total_allocated_mb == 13000
-        assert report.headroom_mb == 3384
+        # total = 2000+256+4096+1024 = 7376
+        assert report.total_allocated_mb == 7376
+        # swap peak = max(2256, 4096)+1024 = 5120
+        assert report.peak_allocated_mb == 5120
+        assert report.headroom_mb == 16384 - 5120
         assert report.fits is True
 
 
@@ -80,53 +78,28 @@ class TestValidateBudget:
         from uni_vision.monitoring.vram_budget import validate_budget
 
         with pytest.raises(MemoryError, match="VRAM budget exceeded"):
-            validate_budget(ceiling_mb=2048)
-
-
-class TestMaxContextForBudget:
-    """Test the adaptive context window calculator."""
-
-    def test_default_returns_positive(self):
-        from uni_vision.monitoring.vram_budget import max_context_for_budget
-
-        tokens = max_context_for_budget()
-        assert tokens > 0
-        assert tokens <= 8192  # clamped
-
-    def test_no_room_returns_zero(self):
-        from uni_vision.monitoring.vram_budget import max_context_for_budget
-
-        tokens = max_context_for_budget(ceiling_mb=5000)
-        # With 5000 LLM + 256 vision + 512 system + 256 safety > 5000
-        assert tokens == 0
-
-    def test_larger_ceiling_more_tokens(self):
-        from uni_vision.monitoring.vram_budget import max_context_for_budget
-
-        tokens_8g = max_context_for_budget(ceiling_mb=8192)
-        tokens_16g = max_context_for_budget(ceiling_mb=16384)
-        assert tokens_16g >= tokens_8g
+            validate_budget(ceiling_mb=2000)
 
 
 class TestConstants:
-    """Verify VRAM constants match spec §2.1."""
+    """Verify VRAM constants."""
 
     def test_ceiling(self):
         from uni_vision.monitoring.vram_budget import VRAM_CEILING_MB
 
         assert VRAM_CEILING_MB == 8192
 
-    def test_gemma4_weight_size(self):
-        from uni_vision.monitoring.vram_budget import GEMMA4_E2B_WEIGHTS_MB
-
-        assert GEMMA4_E2B_WEIGHTS_MB == 5000
-
     def test_yolov8n_engine_size(self):
         from uni_vision.monitoring.vram_budget import YOLOV8N_INT8_SINGLE_MB
 
         assert YOLOV8N_INT8_SINGLE_MB == 45
 
-    def test_kv_base_tokens(self):
-        from uni_vision.monitoring.vram_budget import KV_CACHE_BASE_TOKENS
+    def test_vision_workspace(self):
+        from uni_vision.monitoring.vram_budget import VISION_WORKSPACE_MB
 
-        assert KV_CACHE_BASE_TOKENS == 4096
+        assert VISION_WORKSPACE_MB == 2048
+
+    def test_system_overhead(self):
+        from uni_vision.monitoring.vram_budget import SYSTEM_OVERHEAD_MB
+
+        assert SYSTEM_OVERHEAD_MB == 512

@@ -109,7 +109,7 @@ async def list_sources(request: Request) -> list[dict[str, Any]]:
     ]
 
 
-@router.delete("/{camera_id}", status_code=204)
+@router.delete("/{camera_id}", status_code=204, response_model=None)
 async def delete_source(camera_id: str, request: Request) -> None:
     """Remove a camera source by ID."""
     pg = await _get_pool(request)

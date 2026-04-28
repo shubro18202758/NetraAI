@@ -70,7 +70,7 @@ def render() -> None:
         c1, c2, c3, c4 = st.columns(4)
         c1.metric("Status", "✅ Healthy" if health.get("healthy") else "❌ Unhealthy")
         c2.metric("GPU Available", "Yes" if health.get("gpu_available") else "No")
-        c3.metric("Ollama", "✅" if health.get("ollama_reachable") else "❌")
+        c3.metric("Swarm", "✅" if health.get("swarm_healthy") else "❌")
         c4.metric("Database", "✅" if health.get("database_connected") else "❌")
 
         stream_info = f"{health.get('streams_connected', 0)}/{health.get('streams_total', 0)}"

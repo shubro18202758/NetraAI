@@ -10,11 +10,14 @@
 # Services:
 #   app          — Uni_Vision FastAPI + pipeline (port 8000)
 #   postgres     — PostgreSQL 16 (port 5432)
-#   ollama       — Ollama LLM server with GPU (port 11434)
 #   minio        — S3-compatible object storage (API: 9000, UI: 9001)
 #   redis        — Message queue / pub-sub (port 6379)
 #   prometheus   — Metrics scraper (port 9090)
 #   grafana      — Dashboards (port 3000)
+#
+# NOTE: LLM reasoning is provided by the UniMind Swarm via a local Ollama server
+# (qwen3.5:9b-q4_K_M). Run Ollama on the host (or a sidecar) and expose it at
+# http://host.docker.internal:11434 (override via UV_OLLAMA_BASE_URL in .env).
 #
 # Prerequisites:
 #   - Docker Engine ≥ 24.0 with Compose V2
@@ -35,15 +38,12 @@ services:
     env_file: .env
     environment:
       UV_POSTGRES_DSN: postgresql://uni_vision:uni_vision@postgres:5432/uni_vision
-      UV_OLLAMA_BASE_URL: http://ollama:11434
       UV_S3_ENDPOINT: http://minio:9000
       UV_REDIS_URL: redis://redis:6379/0
     volumes:
       - ./config:/app/config:ro
     depends_on:
       postgres:
-        condition: service_healthy
-      ollama:
         condition: service_healthy
       minio:
         condition: service_healthy
@@ -82,45 +82,10 @@ services:
       timeout: 5s
       retries: 5
 
-  # ── Ollama (LLM Server) ────────────────────────────────────────
-  ollama:
-    image: ollama/ollama:latest
-    container_name: uni-vision-ollama
-    restart: unless-stopped
-    ports:
-      - "11434:11434"
-    volumes:
-      - ollama_data:/root/.ollama
-      - ./config/ollama:/config/ollama:ro
-      - ./scripts:/scripts:ro
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:11434/api/tags"]
-      interval: 15s
-      timeout: 10s
-      start_period: 30s
-      retries: 5
-
-  # ── Ollama Model Initializer ────────────────────────────────────
-  # One-shot container: pulls the Gemma 4 E2B base model, then creates
-  # three custom Modelfile variants (OCR, Adjudicator, Navarasa).
-  ollama-init:
-    image: curlimages/curl:latest
-    container_name: uni-vision-ollama-init
-    depends_on:
-      ollama:
-        condition: service_healthy
-    restart: "no"
-    entrypoint: ["/bin/sh", "/scripts/init-ollama.sh"]
-    volumes:
-      - ./scripts:/scripts:ro
-      - ./config/ollama:/config/ollama:ro
+  # ── LLM (UniMind Swarm via local Ollama) ─────────────────────────
+  # Reasoning is served by Ollama (qwen3.5:9b-q4_K_M) running on the host.
+  # Set UV_OLLAMA_BASE_URL=http://host.docker.internal:11434 in .env when
+  # the app container needs to reach the host Ollama instance.
 
   # ── MinIO (S3-compatible Object Storage) ────────────────────────
   minio:
@@ -191,7 +156,6 @@ services:
 
 volumes:
   pgdata:
-  ollama_data:
   minio_data:
   redis_data:
   prometheus_data:

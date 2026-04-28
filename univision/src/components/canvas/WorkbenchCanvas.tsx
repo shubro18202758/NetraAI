@@ -19,6 +19,7 @@ import { useUiStore } from "../../store/uiStore";
 import { getBlockDefinition } from "../../lib/blockRegistry";
 import { applyLayout, getEdgeType } from "../../lib/autoLayout";
 import { CanvasToolbar } from "./CanvasToolbar";
+import { WorkflowComposeBar } from "./WorkflowComposeBar";
 import { WorkbenchMiniMap } from "./WorkbenchMiniMap";
 import { CanvasZoomControls } from "./CanvasZoomControls";
 import { ExecutionDashboard } from "./ExecutionDashboard";
@@ -114,7 +115,7 @@ export function WorkbenchCanvas() {
           (port) => port.id === connection.sourceHandle,
         )?.type;
 
-        const color = sourceType === "text" ? "#67e8f9" : "#22d3ee";
+        const color = sourceType === "text" ? "#67e8f9" : "#f5a050";
 
         return {
           id: connection.id,
@@ -194,6 +195,9 @@ export function WorkbenchCanvas() {
       }}
     >
       <CanvasToolbar />
+      <div className="absolute top-14 left-1/2 -translate-x-1/2 z-20">
+        <WorkflowComposeBar />
+      </div>
       <ExecutionDashboard />
       <CanvasStatsOverlay />
       {quickAdd && (
@@ -238,7 +242,7 @@ export function WorkbenchCanvas() {
           openQuickAdd({ x: event.clientX, y: event.clientY }, flowPos);
         }}
         proOptions={{ hideAttribution: true }}
-        style={{ backgroundColor: "#0a1628" }}
+        style={{ backgroundColor: "#FEF3C7" }}
       >
         {/* SVG defs for edge particle glow */}
         <svg width={0} height={0} style={{ position: "absolute" }}>
@@ -251,18 +255,18 @@ export function WorkbenchCanvas() {
               </feMerge>
             </filter>
             <pattern id="canvas-grid-cross" width="40" height="40" patternUnits="userSpaceOnUse">
-              <line x1="20" y1="16" x2="20" y2="24" stroke="rgba(34,211,238,0.07)" strokeWidth="0.5" />
-              <line x1="16" y1="20" x2="24" y2="20" stroke="rgba(34,211,238,0.07)" strokeWidth="0.5" />
+              <line x1="20" y1="16" x2="20" y2="24" stroke="rgba(217,119,6,0.07)" strokeWidth="0.5" />
+              <line x1="16" y1="20" x2="24" y2="20" stroke="rgba(217,119,6,0.07)" strokeWidth="0.5" />
             </pattern>
             {/* Large grid lines every 200px */}
             <pattern id="canvas-major-grid" width="200" height="200" patternUnits="userSpaceOnUse">
-              <line x1="0" y1="0" x2="200" y2="0" stroke="rgba(34,211,238,0.025)" strokeWidth="0.5" />
-              <line x1="0" y1="0" x2="0" y2="200" stroke="rgba(34,211,238,0.025)" strokeWidth="0.5" />
+              <line x1="0" y1="0" x2="200" y2="0" stroke="rgba(217,119,6,0.04)" strokeWidth="0.5" />
+              <line x1="0" y1="0" x2="0" y2="200" stroke="rgba(217,119,6,0.04)" strokeWidth="0.5" />
             </pattern>
           </defs>
         </svg>
-        <Background id="dots" gap={20} color="rgba(34, 211, 238, 0.06)" variant={BackgroundVariant.Dots} size={1} />
-        <Controls className="bg-slate-800/90 backdrop-blur-sm border-slate-700 fill-slate-300 rounded-md shadow-lg" showInteractive={false} showFitView={false} showZoom={false} />
+        <Background id="dots" gap={20} color="rgba(217, 119, 6, 0.12)" variant={BackgroundVariant.Dots} size={1} />
+        <Controls className="bg-orange-100/90 backdrop-blur-sm border-orange-200 fill-orange-300 rounded-md shadow-lg" showInteractive={false} showFitView={false} showZoom={false} />
         <WorkbenchMiniMap />
         <CanvasZoomControls />
       </ReactFlow>

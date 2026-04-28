@@ -1383,3 +1383,97 @@ class RiskAnalysisEngine:
             f"analysis dimensions. Primary flag: {status}.{alert_text} "
             f"{'CRITICAL — review alert consequences immediately.' if score > 70 else 'ELEVATED — alert escalation possible if ignored.' if score > 40 else 'Monitor live feed for recurrence.'}"
         )
+
+    # ── AI-Enhanced Analysis (Qwen 3.5) ───────────────────────────
+
+    async def ai_enrich(
+        self,
+        analysis: RiskAnalysis,
+        llm_client: Any,
+    ) -> RiskAnalysis:
+        """Enrich an existing rule-based RiskAnalysis with AI insights.
+
+        Sends structured detection results to Qwen 3.5 for deeper
+        post-detection reasoning about consequences, severity
+        justification, and cross-anomaly correlations.
+
+        The enrichment step intentionally excludes raw frames so the
+        live video path remains fully rule-based while Swarm only sees
+        structured outputs after detections have already been produced.
+
+        Parameters
+        ----------
+        analysis:
+            The rule-based analysis to enrich.
+        llm_client:
+            OllamaClient instance (Qwen 3.5).
+
+        Returns
+        -------
+        RiskAnalysis with enriched summary and AI-generated insights
+        appended to the timeline.
+        """
+        if llm_client is None:
+            return analysis
+
+        import json as _json
+        from uni_vision.agent.prompts import RISK_IMPACT_PROMPT
+
+        anomalies_payload = _json.dumps(
+            {
+                "detection_id": analysis.detection_id,
+                "overall_risk_level": analysis.overall_risk_level,
+                "overall_risk_score": analysis.overall_risk_score,
+                "alerts": [
+                    {"id": a.alert_id, "priority": a.priority, "title": a.title, "description": a.description}
+                    for a in analysis.alerts
+                ],
+                "risk_dimensions": [
+                    {"axis": d.axis, "score": d.score, "label": d.label}
+                    for d in analysis.risk_dimensions
+                ],
+            },
+            indent=2,
+        )
+
+        prompt = RISK_IMPACT_PROMPT.format(anomalies_json=anomalies_payload)
+
+        try:
+            response = await llm_client.chat(
+                [{"role": "user", "content": prompt}],
+                temperature=0.2,
+            )
+            ai_text = response.content.strip()
+
+            # Append AI insight as a timeline event
+            analysis.timeline.append(
+                TimelineEvent(
+                    timestamp=time.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    event_type="ai_analysis",
+                    title="Qwen 3.5 Post-Detection Risk Assessment",
+                    description=ai_text[:2000],
+                    severity=analysis.overall_risk_level,
+                )
+            )
+
+            # Try to parse structured AI response and update summary
+            try:
+                parsed = _json.loads(ai_text)
+                overall = parsed.get("overall", {})
+                if overall.get("summary"):
+                    analysis.summary = (
+                        f"{analysis.summary} | AI Insight: {overall['summary']}"
+                    )
+            except (_json.JSONDecodeError, TypeError):
+                analysis.summary = f"{analysis.summary} | AI Insight: {ai_text[:500]}"
+
+            logger.info(
+                "risk_ai_enrichment_complete detection=%s tokens=%d",
+                analysis.detection_id,
+                getattr(response, "eval_count", 0),
+            )
+
+        except Exception as exc:
+            logger.warning("risk_ai_enrichment_failed: %s", exc)
+
+        return analysis

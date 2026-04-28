@@ -65,15 +65,15 @@ export function QuickAddMenu({ position, canvasPosition, onClose }: QuickAddMenu
       <div className="fixed inset-0 z-40" onClick={onClose} />
       {/* Menu */}
       <div
-        className="fixed z-50 w-72 rounded-lg bg-[#111827] shadow-2xl border border-slate-700/40 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150"
+        className="fixed z-50 w-72 rounded-lg bg-white shadow-2xl border border-orange-200 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150"
         style={menuStyle}
       >
         {/* Search header */}
-        <div className="flex items-center gap-2 px-3 py-2.5 border-b border-slate-700/40 bg-[#0d1525]">
-          <Search size={14} className="text-slate-500 shrink-0" />
+        <div className="flex items-center gap-2 px-3 py-2.5 border-b border-orange-200 bg-orange-50">
+          <Search size={14} className="text-stone-500 shrink-0" />
           <input
             ref={inputRef}
-            className="w-full bg-transparent text-sm text-slate-200 outline-none placeholder:text-slate-600"
+            className="w-full bg-transparent text-sm text-stone-800 outline-none placeholder:text-stone-400"
             placeholder="Search blocks..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -84,7 +84,7 @@ export function QuickAddMenu({ position, canvasPosition, onClose }: QuickAddMenu
               }
             }}
           />
-          <button onClick={onClose} className="text-slate-500 hover:text-slate-300 transition-colors" title="Close menu">
+          <button onClick={onClose} className="text-stone-500 hover:text-stone-700 transition-colors" title="Close menu">
             <X size={14} />
           </button>
         </div>
@@ -92,7 +92,7 @@ export function QuickAddMenu({ position, canvasPosition, onClose }: QuickAddMenu
         {/* Results */}
         <div className="max-h-64 overflow-auto p-1.5">
           {Object.entries(grouped).length === 0 && (
-            <p className="px-3 py-6 text-xs text-slate-500 text-center">No blocks found</p>
+            <p className="px-3 py-6 text-xs text-stone-500 text-center">No blocks found</p>
           )}
           {Object.entries(grouped).map(([category, blocks]) => (
             <div key={category} className="mb-1">
@@ -101,7 +101,7 @@ export function QuickAddMenu({ position, canvasPosition, onClose }: QuickAddMenu
                   className="h-2 w-2 rounded-full shrink-0"
                   style={{ backgroundColor: getCategoryColor(category) }}
                 />
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">
                   {category}
                 </span>
               </div>
@@ -109,16 +109,16 @@ export function QuickAddMenu({ position, canvasPosition, onClose }: QuickAddMenu
                 <button
                   key={b.type}
                   onClick={() => handleAdd(b.type)}
-                  className="w-full flex items-center gap-2 px-3 py-1.5 rounded-md text-left hover:bg-slate-700/40 transition-colors group"
+                  className="w-full flex items-center gap-2 px-3 py-1.5 rounded-md text-left hover:bg-orange-100 transition-colors group"
                 >
                   <div
                     className="h-1.5 w-1.5 rounded-full shrink-0"
                     style={{ backgroundColor: getCategoryColor(b.category) }}
                   />
-                  <span className="text-[11px] font-medium text-slate-300 group-hover:text-slate-200 transition-colors flex-1 truncate">
+                  <span className="text-[11px] font-medium text-stone-700 group-hover:text-stone-800 transition-colors flex-1 truncate">
                     {b.label}
                   </span>
-                  <span className="text-[10px] text-slate-600 shrink-0">
+                  <span className="text-[10px] text-stone-400 shrink-0">
                     {b.inputs.length}in {b.outputs.length}out
                   </span>
                 </button>
@@ -128,8 +128,8 @@ export function QuickAddMenu({ position, canvasPosition, onClose }: QuickAddMenu
         </div>
 
         {/* Footer hint */}
-        <div className="border-t border-slate-700/40 px-3 py-1.5 bg-[#0d1525]">
-          <p className="text-[10px] text-slate-600 text-center">
+        <div className="border-t border-orange-200 px-3 py-1.5 bg-orange-50">
+          <p className="text-[10px] text-stone-400 text-center">
             Enter to add first result &middot; Esc to close
           </p>
         </div>

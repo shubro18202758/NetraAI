@@ -1,16 +1,21 @@
 """Agent chat endpoint — natural language interface to the agentic subsystem.
 
 Provides ``POST /api/agent/chat`` for sending queries that the agent
-processes through the ReAct loop, and ``GET /api/agent/status`` for
-health checks.
+processes through the ReAct loop, ``GET /api/agent/status`` for
+health checks, ``POST /api/agent/chat/stream`` for SSE streaming,
+and ``POST /api/agent/compose`` for NL workflow design.
 """
 
 from __future__ import annotations
 
+import asyncio
+import json
 import logging
+import time
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
@@ -84,7 +89,15 @@ async def agent_chat(body: ChatRequest, request: Request) -> ChatResponse:
     """
     coordinator = getattr(request.app.state, "agent_coordinator", None)
     if coordinator is None or not coordinator.is_running:
-        raise HTTPException(status_code=503, detail="Agent not available")
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Agent coordinator is not running in standalone mode. "
+                "Use POST /api/agent/compose/stream for workflow design, "
+                "or /api/analysis/* endpoints for risk, impact, flag-reasoning, "
+                "and technical-metrics analysis."
+            ),
+        )
 
     # Classify intent for response metadata
     from uni_vision.agent.intent import classify_intent
@@ -122,6 +135,91 @@ async def agent_chat(body: ChatRequest, request: Request) -> ChatResponse:
         intent=classification.primary_intent.value,
         agent_role=role.value,
     )
+
+
+@router.post("/chat/stream")
+async def agent_chat_stream(body: ChatRequest, request: Request) -> StreamingResponse:
+    """SSE streaming version of agent chat.
+
+    Sends incremental events as the agent reasons:
+    ``thought``, ``tool_call``, ``observation``, ``answer``, ``done``.
+    """
+    coordinator = getattr(request.app.state, "agent_coordinator", None)
+    if coordinator is None or not coordinator.is_running:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Agent coordinator is not running in standalone mode. "
+                "Use POST /api/agent/compose/stream for workflow design, "
+                "or /api/analysis/* endpoints for risk, impact, flag-reasoning, "
+                "and technical-metrics analysis."
+            ),
+        )
+
+    from uni_vision.agent.intent import classify_intent
+    from uni_vision.agent.sub_agents import route_to_role
+
+    classification = classify_intent(body.message)
+    role = route_to_role(classification.primary_intent)
+
+    async def event_stream():
+        t0 = time.perf_counter()
+        try:
+            response = await coordinator.chat(body.message, session_id=body.session_id)
+
+            # Emit each reasoning step
+            for s in response.steps:
+                if s.thought:
+                    yield _sse_event("thought", {
+                        "step": s.step_number,
+                        "content": s.thought,
+                    })
+                if s.action:
+                    yield _sse_event("tool_call", {
+                        "step": s.step_number,
+                        "tool": s.action.get("tool", ""),
+                    })
+                if s.observation:
+                    yield _sse_event("observation", {
+                        "step": s.step_number,
+                        "content": s.observation[:500],
+                    })
+                if s.answer:
+                    yield _sse_event("answer", {
+                        "step": s.step_number,
+                        "content": s.answer,
+                    })
+
+            # Final done event
+            elapsed = (time.perf_counter() - t0) * 1000
+            yield _sse_event("done", {
+                "answer": response.answer,
+                "total_steps": response.total_steps,
+                "elapsed_ms": round(elapsed, 1),
+                "success": response.success,
+                "intent": classification.primary_intent.value,
+                "role": role.value,
+                "session_id": body.session_id,
+            })
+
+        except Exception as exc:
+            logger.error("agent_stream_error: %s", exc)
+            yield _sse_event("error", {"message": str(exc)})
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+def _sse_event(event_type: str, data: dict[str, Any]) -> str:
+    """Format a Server-Sent Event string."""
+    payload = json.dumps(data, default=str)
+    return f"event: {event_type}\ndata: {payload}\n\n"
 
 
 @router.get("/status", response_model=AgentStatus)
@@ -249,76 +347,167 @@ async def audit_trail(request: Request) -> dict[str, Any]:
     }
 
 
-# ── Autonomous Workflow Design ────────────────────────────────────
+# ── Workflow composition endpoint ─────────────────────────────────
 
 
-class DesignWorkflowRequest(BaseModel):
-    description: str = Field(
-        ...,
-        min_length=3,
-        max_length=5000,
-        description="Natural-language description of the pipeline to build",
-    )
-    language: str = Field(
-        default="auto",
-        max_length=10,
-        description="ISO language code or 'auto' for auto-detection",
-    )
-    session_id: str | None = Field(
-        default=None,
-        max_length=64,
-        description="Session ID for conversation history",
-    )
+class ComposeRequest(BaseModel):
+    description: str = Field(..., min_length=1, max_length=4000)
 
 
-class DesignPhaseDetail(BaseModel):
-    name: str
-    message: str
-    elapsed_ms: float
-    success: bool
+class ComposeBlockModel(BaseModel):
+    type: str
+    id: str
+    config: dict[str, Any] = Field(default_factory=dict)
 
 
-class DesignWorkflowResponse(BaseModel):
-    success: bool
-    graph: dict[str, Any] | None = None
-    phases: list[DesignPhaseDetail] = Field(default_factory=list)
-    detected_language: str | None = None
-    english_input: str | None = None
-    original_input: str | None = None
-    error: str | None = None
-    total_elapsed_ms: float = 0.0
+class ComposeConnectionModel(BaseModel):
+    from_block: str
+    from_port: str
+    to_block: str
+    to_port: str
 
 
-@router.post("/design-workflow", response_model=DesignWorkflowResponse)
-async def design_workflow(
-    body: DesignWorkflowRequest,
-    request: Request,
-) -> DesignWorkflowResponse:
-    """Autonomous NL → pipeline workflow designer.
+class ComposeResponse(BaseModel):
+    name: str = ""
+    description: str = ""
+    blocks: list[ComposeBlockModel] = Field(default_factory=list)
+    connections: list[ComposeConnectionModel] = Field(default_factory=list)
+    validation_errors: list[str] = Field(default_factory=list)
+    success: bool = False
 
-    Accepts a natural-language description (in any of Navarasa's 15+
-    supported languages) and returns a complete block-node pipeline
-    graph ready for deployment.
+
+@router.post("/compose", response_model=ComposeResponse)
+async def compose_workflow(body: ComposeRequest, request: Request) -> ComposeResponse:
+    """Generate a pipeline graph from a natural-language description.
+
+    Uses the Qwen 3.5 DomainExpert role with consensus + adjudication
+    to translate the user's workflow description into a concrete pipeline
+    graph with blocks and connections.
     """
-    coordinator = getattr(request.app.state, "agent_coordinator", None)
-    if coordinator is None or not coordinator.is_running:
-        raise HTTPException(status_code=503, detail="Agent not available")
+    from uni_vision.agent.llm_client import build_ollama_client
+    from uni_vision.agent.workflow_composer import WorkflowComposer
 
-    result = await coordinator.design_workflow(
-        description=body.description,
-        language=body.language,
-        session_id=body.session_id,
+    # Get config and build client
+    config = getattr(request.app.state, "config", None)
+    registry = getattr(request.app.state, "block_registry", None)
+    swarm = getattr(request.app.state, "swarm", None)
+    if registry is None:
+        raise HTTPException(status_code=503, detail="Block registry not initialised")
+
+    client = build_ollama_client(
+        config, role="DomainExpert", consensus=True, swarm=swarm
     )
 
-    phases = [DesignPhaseDetail(**p) for p in result.get("phases", [])]
+    composer = WorkflowComposer(client, registry)
+    result = await composer.compose(body.description)
 
-    return DesignWorkflowResponse(
-        success=result.get("success", False),
-        graph=result.get("graph"),
-        phases=phases,
-        detected_language=result.get("detected_language"),
-        english_input=result.get("english_input"),
-        original_input=result.get("original_input"),
-        error=result.get("error"),
-        total_elapsed_ms=result.get("total_elapsed_ms", 0.0),
+    return ComposeResponse(
+        name=result.name,
+        description=result.description,
+        blocks=[
+            ComposeBlockModel(type=b.type, id=b.id, config=b.config)
+            for b in result.blocks
+        ],
+        connections=[
+            ComposeConnectionModel(
+                from_block=c.from_block,
+                from_port=c.from_port,
+                to_block=c.to_block,
+                to_port=c.to_port,
+            )
+            for c in result.connections
+        ],
+        validation_errors=result.validation_errors,
+        success=result.success,
+    )
+
+
+# ── Streaming agentic compose ────────────────────────────────────
+
+
+class ComposeStreamRequest(BaseModel):
+    description: str = Field(..., min_length=1, max_length=4000)
+
+
+class RefineStreamRequest(BaseModel):
+    instruction: str = Field(..., min_length=1, max_length=4000)
+    existing_workflow: dict[str, Any] = Field(...)
+
+
+@router.post("/compose/stream")
+async def compose_workflow_stream(
+    body: ComposeStreamRequest, request: Request
+) -> StreamingResponse:
+    """SSE streaming agentic workflow composition.
+
+    Yields incremental events as the agent reasons through the design:
+    ``analyzing``, ``selecting``, ``designing``, ``validating``,
+    ``complete``, ``error``.
+    """
+    from uni_vision.agent.llm_client import build_ollama_client
+    from uni_vision.agent.workflow_composer import WorkflowComposer
+
+    config = getattr(request.app.state, "config", None)
+    registry = getattr(request.app.state, "block_registry", None)
+    swarm = getattr(request.app.state, "swarm", None)
+    if registry is None:
+        raise HTTPException(status_code=503, detail="Block registry not initialised")
+
+    client = build_ollama_client(
+        config, role="DomainExpert", consensus=True, swarm=swarm
+    )
+    composer = WorkflowComposer(client, registry)
+
+    async def event_stream():
+        try:
+            async for event in composer.compose_stream(body.description):
+                yield _sse_event(event.get("phase", "info"), event)
+        except Exception as exc:
+            logger.error("compose_stream_error: %s", exc)
+            yield _sse_event("error", {"message": str(exc)})
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@router.post("/compose/refine")
+async def refine_workflow_stream(
+    body: RefineStreamRequest, request: Request
+) -> StreamingResponse:
+    """SSE streaming workflow refinement.
+
+    Takes an existing workflow and a refinement instruction, streams
+    the agent's reasoning as it modifies the pipeline.
+    """
+    from uni_vision.agent.llm_client import build_ollama_client
+    from uni_vision.agent.workflow_composer import WorkflowComposer
+
+    config = getattr(request.app.state, "config", None)
+    registry = getattr(request.app.state, "block_registry", None)
+    swarm = getattr(request.app.state, "swarm", None)
+    if registry is None:
+        raise HTTPException(status_code=503, detail="Block registry not initialised")
+
+    client = build_ollama_client(
+        config, role="DomainExpert", consensus=True, swarm=swarm
+    )
+    composer = WorkflowComposer(client, registry)
+
+    async def event_stream():
+        try:
+            async for event in composer.refine_stream(
+                body.instruction, body.existing_workflow
+            ):
+                yield _sse_event(event.get("phase", "info"), event)
+        except Exception as exc:
+            logger.error("compose_refine_error: %s", exc)
+            yield _sse_event("error", {"message": str(exc)})
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

@@ -32,7 +32,7 @@ async def websocket_pipeline(websocket: WebSocket) -> None:
     - stage_started / stage_completed: Per-stage timing and details
     - frame_preview: Intermediate image thumbnails (base64 JPEG)
     - pipeline_complete: Full frame processing finished
-    - flag_raised: Anomaly detected, triggers chain-of-thought analysis
+    - flag_raised: Anomaly detected, triggers downstream risk handling
     - queue_status: Queue depth and throttle state
     """
     await websocket.accept()

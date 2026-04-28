@@ -35,6 +35,19 @@ export interface FrameProcessingState {
   detections: Record<string, unknown>[];
 }
 
+// ── Model Activity Feed ──────────────────────────────────────────
+
+export interface ModelActivity {
+  id: string;
+  timestamp: number;
+  frame_id: string;
+  camera_id: string;
+  model_name: string;
+  action: string;
+  stage_id?: string;
+  data: Record<string, unknown>;
+}
+
 // ── Real-time metrics ────────────────────────────────────────────
 
 export interface StageLatencyPoint {
@@ -104,6 +117,9 @@ interface PipelineMonitorState {
 
   // Manager Agent job lifecycle tracking
   managerJob: ManagerJobState | null;
+
+  // AI Model activity feed
+  modelActivities: ModelActivity[];
 
   // Actions
   startMonitoring: () => () => void;
@@ -176,6 +192,7 @@ export const usePipelineMonitorStore = create<PipelineMonitorState>((set, get) =
   lastFlag: null,
   flagConsumed: false,
   managerJob: null,
+  modelActivities: [],
 
   startMonitoring: () => {
     connectPipelineStream();
@@ -308,6 +325,8 @@ export const usePipelineMonitorStore = create<PipelineMonitorState>((set, get) =
               ...state.currentFrame,
               stages,
               current_stage_index: event.stage_index ?? state.currentFrame.current_stage_index,
+              // Update frame thumbnail with the latest stage thumbnail
+              frame_thumbnail: event.thumbnail_b64 || state.currentFrame.frame_thumbnail,
             },
             metrics,
           });
@@ -318,6 +337,7 @@ export const usePipelineMonitorStore = create<PipelineMonitorState>((set, get) =
           if (!state.currentFrame || state.currentFrame.frame_id !== event.frame_id) break;
           _completionTimestamps.push(Date.now());
           const newFps = calculateFps();
+          const detectionsCount = (event.details?.detections_count as number) ?? 0;
           const completed: FrameProcessingState = {
             ...state.currentFrame,
             total_latency_ms: event.latency_ms ?? null,
@@ -344,6 +364,14 @@ export const usePipelineMonitorStore = create<PipelineMonitorState>((set, get) =
             metrics.throughput = elapsed > 0 ? (state.totalProcessed + 1) / elapsed : 0;
           }
 
+          const managerJob = state.managerJob && state.managerJob.cameraId === event.camera_id
+            ? {
+                ...state.managerJob,
+                totalFrames: state.managerJob.totalFrames + 1,
+                anomalyFrames: state.managerJob.anomalyFrames + (detectionsCount > 0 ? 1 : 0),
+              }
+            : state.managerJob;
+
           set({
             currentFrame: null,
             lastCompletedFrame: completed,
@@ -351,6 +379,7 @@ export const usePipelineMonitorStore = create<PipelineMonitorState>((set, get) =
             fps: newFps,
             totalProcessed: (event.details?.total_frames_processed as number) ?? state.totalProcessed + 1,
             metrics,
+            managerJob,
           });
           break;
         }
@@ -384,10 +413,13 @@ export const usePipelineMonitorStore = create<PipelineMonitorState>((set, get) =
 
         case "analysis_result": {
           if (!state.currentFrame || state.currentFrame.frame_id !== event.frame_id) break;
+          // Preserve the thumbnail from analysis_result (backend sends it)
+          const analysisThumbnail = event.thumbnail_b64 ?? state.currentFrame.frame_thumbnail;
           set({
             currentFrame: {
               ...state.currentFrame,
               detection: event.analysis ?? event.details as Record<string, unknown>,
+              frame_thumbnail: analysisThumbnail || state.currentFrame.frame_thumbnail,
             },
           });
           break;
@@ -477,6 +509,50 @@ export const usePipelineMonitorStore = create<PipelineMonitorState>((set, get) =
               },
             });
           }
+          break;
+        }
+
+        // ── Pipeline stall notification ───────────────────────
+
+        case "pipeline_stall": {
+          const d = event.data ?? event.details ?? {};
+          const reason = (d.reason as string) ?? "Processing timed out";
+          const elapsed = (d.elapsed_ms as number) ?? 0;
+          // Add a stall notification as a model activity so it shows in the feed
+          const stallActivity: ModelActivity = {
+            id: `stall-${event.frame_id}-${event.timestamp}`,
+            timestamp: event.timestamp,
+            frame_id: event.frame_id ?? "",
+            camera_id: event.camera_id ?? "",
+            model_name: "Pipeline Monitor",
+            action: "stall_detected",
+            data: { reason, elapsed_ms: elapsed, severity: "warning" },
+          };
+          set({
+            modelActivities: [...state.modelActivities.slice(-99), stallActivity],
+          });
+          break;
+        }
+
+        // ── AI Model activity feed ─────────────────────────────
+
+        case "model_activity": {
+          const activity: ModelActivity = {
+            id: `${event.frame_id}-${event.model_name}-${event.timestamp}`,
+            timestamp: event.timestamp,
+            frame_id: event.frame_id,
+            camera_id: event.camera_id,
+            model_name: event.model_name ?? "Unknown",
+            action: event.action ?? "unknown",
+            stage_id: event.stage_id,
+            data: (event.data ?? event.details ?? {}) as Record<string, unknown>,
+          };
+          const MAX_ACTIVITIES = 100;
+          const prev = state.modelActivities;
+          const next = prev.length >= MAX_ACTIVITIES
+            ? [...prev.slice(prev.length - MAX_ACTIVITIES + 1), activity]
+            : [...prev, activity];
+          set({ modelActivities: next });
           break;
         }
       }

@@ -27,7 +27,7 @@ Create a `.env` file at the project root. All variables use the `UV_` prefix.
 | Variable | Default | Description |
 |---|---|---|
 | `UV_POSTGRES_DSN` | `postgresql://uni_vision:changeme@localhost:5432/uni_vision` | PostgreSQL connection string |
-| `UV_OLLAMA_BASE_URL` | `http://localhost:11434` | Ollama LLM server URL |
+| `UV_GROQ_API_KEYS` | _(unset)_ | Comma-separated list of Groq API keys for the UniMind Swarm pool |
 | `UV_S3_ENDPOINT` | `http://localhost:9000` | MinIO / S3 endpoint |
 | `UV_S3_ACCESS_KEY` | `minioadmin` | S3 access key |
 | `UV_S3_SECRET_KEY` | `minioadmin` | S3 secret key |
@@ -92,13 +92,13 @@ docker compose exec app alembic upgrade head
 curl -s http://localhost:8000/health | jq .
 ```
 
-The stack includes 7 services: `app`, `postgres`, `ollama`, `minio`,
+The stack includes 6 services: `app`, `postgres`, `minio`,
 `redis`, `prometheus`, `grafana`. All have health checks and automatic
 restart (`unless-stopped`).
 
 ### GPU Passthrough
 
-The `app` and `ollama` services reserve 1 NVIDIA GPU each (they can
+The `app` service reserves 1 NVIDIA GPU for vision workloads (it can
 share the same physical GPU). Ensure the NVIDIA Container Toolkit is
 installed:
 
@@ -114,7 +114,7 @@ Docker volumes store all stateful data:
 | Volume | Service | Content |
 |---|---|---|
 | `pgdata` | PostgreSQL | Database files |
-| `ollama_data` | Ollama | Downloaded model weights |
+| _(no LLM volume)_ | UniMind Swarm | LLM weights are hosted by Groq — nothing local |
 | `minio_data` | MinIO | Archived plate images |
 | `redis_data` | Redis | Pub/sub state |
 | `prometheus_data` | Prometheus | Metrics history |
@@ -223,7 +223,7 @@ Docker log driver or sidecar.
 | **Pipeline throughput** | Tune `UV_INFERENCE_QUEUE_MAXSIZE` and water-mark thresholds |
 | **Database** | Increase `UV_POSTGRES_POOL_MAX`; add read replicas for query-heavy workloads |
 | **Object storage** | Configure MinIO erasure-coding or switch to AWS S3 |
-| **Multi-GPU** | Assign Ollama and the pipeline to separate `cuda_device_index` values |
+| **Multi-GPU** | Vision-only on GPU; LLM reasoning is hosted by Groq via UniMind Swarm |
 
 ---
 
@@ -248,6 +248,6 @@ Docker log driver or sidecar.
 | `429 Too Many Requests` | Rate limit exceeded | Lower request rate or increase `UV_API_RATE_LIMIT_RPM` |
 | Pipeline stalls | VRAM exhaustion | Lower `UV_VRAM_CEILING_MB` or use INT8 TensorRT engines |
 | `connection refused` on DB | PostgreSQL not ready | Check `docker compose logs postgres`; increase `start_period` |
-| Ollama timeout | Model not loaded | Run `ollama run gemma4:e2b` manually or wait for `ollama-init` |
+| Swarm key pool exhausted | All Groq keys cooling/banned | Check `make swarm-status`; verify `UV_GROQ_API_KEYS` are valid; rotate or add keys |
 | WebSocket disconnects | Reverse proxy buffering | Enable `proxy_buffering off` in NGINX |
 | Images not archived | MinIO bucket missing | Create via `mc mb minio/uni-vision-images` |

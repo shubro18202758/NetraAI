@@ -97,10 +97,21 @@ def download_and_export(skip_export: bool = False) -> None:
             shutil.move(str(exported_plate), str(plate_onnx))
         print(f"       Saved → {plate_onnx}")
 
+    # ── Fire/smoke detector (requires fine-tuning)
+    print("[3/3] Fire/smoke detector ...")
+    fire_pt = MODELS_DIR / "fire_smoke.pt"
+    if fire_pt.exists():
+        print(f"       Already exists → {fire_pt}")
+    else:
+        print("       ⚠ fire_smoke.pt not found — run training:")
+        print("         python scripts/train_fire_smoke.py --epochs 50")
+        print("       (CV colour-based fallback will be used until trained)")
+
     # ── Summary
     print("\n✓ Models ready in:", MODELS_DIR)
     print("  vehicle_detector.onnx  —  COCO-pretrained (filter classes 2,3,5,7)")
     print("  plate_detector.onnx    —  base model (fine-tune on plate dataset)")
+    print("  fire_smoke.pt          —  fine-tuned fire/smoke (train with train_fire_smoke.py)")
     print(
         "\nTo build TensorRT INT8 engines on your target GPU:\n"
         "  trtexec --onnx=models/vehicle_detector.onnx "

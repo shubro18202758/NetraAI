@@ -91,8 +91,9 @@ class RetentionTask:
             return
 
         # Purge old detections
+        max_iters = 1000
         total_detections = 0
-        while True:
+        for _ in range(max_iters):
             async with pool.acquire() as conn:
                 result = await conn.execute(
                     PURGE_DETECTIONS_SQL,
@@ -106,7 +107,7 @@ class RetentionTask:
 
         # Purge old audit logs
         total_audit = 0
-        while True:
+        for _ in range(max_iters):
             async with pool.acquire() as conn:
                 result = await conn.execute(
                     PURGE_AUDIT_SQL,

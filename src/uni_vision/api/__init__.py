@@ -14,6 +14,7 @@ from uni_vision.api.middleware.rate_limit import RateLimitMiddleware
 from uni_vision.api.middleware.security_headers import SecurityHeadersMiddleware
 from uni_vision.api.routes import detections, health, metrics, sources, stats
 from uni_vision.api.routes.agent_chat import router as agent_router
+from uni_vision.api.routes.assistant_chat import router as assistant_router
 from uni_vision.api.routes.databricks_routes import router as databricks_router
 from uni_vision.api.routes.pipeline_graph import router as pipeline_graph_router
 from uni_vision.api.routes.pipeline_process import router as pipeline_process_router
@@ -76,32 +77,43 @@ def create_app(
         # Initialise block registry and graph engine (always available)
         from uni_vision.orchestrator.block_registry import BlockRegistry
         from uni_vision.orchestrator.graph_engine import GraphEngine
+        from uni_vision.orchestrator.handlers import register_all_handlers
 
         app.state.block_registry = BlockRegistry()
         app.state.graph_engine = GraphEngine()
+        register_all_handlers(app.state.graph_engine)
 
-        # Initialise Ollama model router for VRAM-exclusive model swapping
-        from uni_vision.agent.model_router import OllamaModelRouter
-
-        model_router = OllamaModelRouter(
-            ollama_base_url=config.ollama.base_url,
-            navarasa_model=config.navarasa.model if hasattr(config, "navarasa") else "uni-vision-navarasa",
-            primary_model=config.ollama.model,
-        )
-        app.state.model_router = model_router
-
-        # Activate Navarasa as the default pre-launch model
+        # ── LLM backend (local Ollama / Qwen 3.5 9B) ────────────
+        # Routes call ``build_ollama_client(config)`` directly; no shared
+        # in-process pool is needed (httpx connection-pooling handles
+        # concurrency). We keep ``app.state.swarm = None`` for backward
+        # compatibility with consumers that gate on it.
+        app.state.swarm = None
         try:
-            await model_router.activate_navarasa()
+            from uni_vision.agent.llm_client import build_ollama_client
+
+            _probe = build_ollama_client(config)
+            ok = await _probe.is_available()
+            await _probe.close()
+            import logging
+
+            logging.getLogger(__name__).info(
+                "ollama_health backend=%s model=%s reachable=%s",
+                config.ollama.base_url,
+                config.ollama.model,
+                ok,
+            )
         except Exception:
             import logging
 
-            logging.getLogger(__name__).warning("model_router_initial_activation_failed", exc_info=True)
+            logging.getLogger(__name__).warning("ollama_health_probe_failed", exc_info=True)
 
         if start_pipeline:
             from uni_vision.orchestrator.container import build_pipeline
 
             pipeline = build_pipeline(config)
+            # Wire the graph engine so the pipeline can execute composed graphs
+            pipeline._graph_engine = app.state.graph_engine
             await pipeline.start()
             app.state.pipeline = pipeline
 
@@ -149,6 +161,24 @@ def create_app(
                 coordinator._context.graph_engine = app.state.graph_engine
                 coordinator._context.block_registry = app.state.block_registry
                 app.state.agent_coordinator = coordinator
+
+            # Wire the aggregated HealthService (GPU + Qwen 3.5 + DB + streams)
+            try:
+                from uni_vision.monitoring.health import HealthService
+
+                _vram = getattr(app.state.pipeline, "_vram_monitor", None)
+                if _vram is not None:
+                    app.state.health_service = HealthService(
+                        vram_monitor=_vram,
+                        swarm=app.state.swarm,
+                        db_dsn=getattr(config.database, "dsn", "") or "",
+                        stream_count=len(getattr(config, "cameras", []) or []),
+                    )
+            except Exception:
+                import logging
+
+                logging.getLogger(__name__).warning("health_service_init_failed", exc_info=True)
+                app.state.health_service = None
 
             # Initialise Databricks integrations when enabled
             if getattr(config, "databricks", None) and config.databricks.enabled:
@@ -226,11 +256,6 @@ def create_app(
         if agent_coord is not None:
             await agent_coord.shutdown()
 
-        # Shutdown: close model router
-        mr = getattr(app.state, "model_router", None)
-        if mr is not None:
-            await mr.close()
-
         # Shutdown: stop retention task
         rt = getattr(app.state, "retention_task", None)
         if rt is not None:
@@ -249,6 +274,20 @@ def create_app(
         pg: object | None = getattr(app.state, "pg_client", None)
         if pg is not None and hasattr(pg, "close"):
             await pg.close()  # type: ignore[union-attr]
+
+        # Shutdown: close shared Qwen 3.5 + cancel pool revalidation
+        sw = getattr(app.state, "swarm", None)
+        if sw is not None:
+            try:
+                _pool = getattr(sw, "pool", None)
+                if _pool is not None and hasattr(_pool, "aclose"):
+                    await _pool.aclose()
+            except Exception:  # pragma: no cover
+                pass
+            try:
+                await sw.close()
+            except Exception:  # pragma: no cover
+                pass
 
     app = FastAPI(
         title="Uni_Vision API",
@@ -274,7 +313,12 @@ def create_app(
     app.add_middleware(RateLimitMiddleware, requests_per_minute=config.api.rate_limit_rpm)
 
     # API key authentication
-    api_keys = {k.strip() for k in config.api.api_keys.split(",") if k.strip()}
+    # Defensive: ignore tokens that look like inline-comment leakage from .env
+    api_keys = {
+        k.strip()
+        for k in config.api.api_keys.split(",")
+        if k.strip() and not k.strip().startswith("#")
+    }
     app.add_middleware(APIKeyMiddleware, api_keys=api_keys or None)
 
     # Request logging (innermost — logs after auth)
@@ -288,6 +332,7 @@ def create_app(
     app.include_router(stats.router)
     app.include_router(ws_router)
     app.include_router(agent_router)
+    app.include_router(assistant_router)
     app.include_router(ws_agent_router)
     app.include_router(pipeline_graph_router)
     app.include_router(risk_analysis_router)

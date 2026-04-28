@@ -1,0 +1,309 @@
+{
+  "name": "Fire Detection — Production Grade Pipeline",
+  "description": "Comprehensive fire surveillance system utilizing multi-source input, aggressive preprocessing for low-light/noisy environments, dual-engine fire/smoke detection, temporal tracking, anomaly scoring, scene classification, privacy-compliant anonymization, and multi-channel alerting with evidence recording.",
+  "blocks": [
+    {
+      "type": "rtsp-stream",
+      "id": "cam-main",
+      "config": {
+        "streamUrl": "rtsp://surveillance.local/fire-cam-01",
+        "fps": 10
+      }
+    },
+    {
+      "type": "frame-sampler",
+      "id": "sampler-1",
+      "config": {
+        "sampleRate": 2
+      }
+    },
+    {
+      "type": "roi-crop",
+      "id": "roi-1",
+      "config": {
+        "x": 0,
+        "y": 0,
+        "width": 1920,
+        "height": 1080
+      }
+    },
+    {
+      "type": "resize",
+      "id": "resize-1",
+      "config": {
+        "width": 640,
+        "height": 480,
+        "keepAspect": true
+      }
+    },
+    {
+      "type": "grayscale",
+      "id": "gray-1",
+      "config": {}
+    },
+    {
+      "type": "contrast-enhance",
+      "id": "clahe-1",
+      "config": {
+        "clipLimit": 3.0,
+        "tileSize": 128
+      }
+    },
+    {
+      "type": "denoise",
+      "id": "denoise-1",
+      "config": {
+        "strength": 15
+      }
+    },
+    {
+      "type": "fire-smoke-detector",
+      "id": "fire-det-1",
+      "config": {
+        "model": "fire_smoke_v2.pt",
+        "confidence": 0.5
+      }
+    },
+    {
+      "type": "motion-detector",
+      "id": "motion-1",
+      "config": {
+        "algorithm": "MOG2",
+        "threshold": 30
+      }
+    },
+    {
+      "type": "scene-classifier",
+      "id": "scene-1",
+      "config": {}
+    },
+    {
+      "type": "anomaly-scorer",
+      "id": "anomaly-1",
+      "config": {
+        "threshold": 0.6
+      }
+    },
+    {
+      "type": "object-tracker",
+      "id": "tracker-1",
+      "config": {
+        "algorithm": "DeepSORT",
+        "maxAge": 20
+      }
+    },
+    {
+      "type": "face-anonymizer",
+      "id": "anon-1",
+      "config": {
+        "method": "gaussian",
+        "strength": 20
+      }
+    },
+    {
+      "type": "threshold-gate",
+      "id": "gate-1",
+      "config": {
+        "threshold": 0.7
+      }
+    },
+    {
+      "type": "annotator",
+      "id": "annotator-1",
+      "config": {
+        "showLabels": true,
+        "showConfidence": true
+      }
+    },
+    {
+      "type": "heatmap-generator",
+      "id": "heatmap-1",
+      "config": {
+        "decay": 0.9,
+        "colormap": "hot"
+      }
+    },
+    {
+      "type": "video-recorder",
+      "id": "recorder-1",
+      "config": {
+        "outputPath": "/evidence/fire_events.mp4",
+        "codec": "h264",
+        "fps": 10
+      }
+    },
+    {
+      "type": "alert-trigger",
+      "id": "alert-1",
+      "config": {
+        "channel": "webhook"
+      }
+    },
+    {
+      "type": "console-logger",
+      "id": "logger-1",
+      "config": {
+        "level": "info"
+      }
+    },
+    {
+      "type": "dispatcher",
+      "id": "dispatch-1",
+      "config": {
+        "sinks": "database,redis,queue"
+      }
+    }
+  ],
+  "connections": [
+    {
+      "from_block": "cam-main",
+      "from_port": "frame-out",
+      "to_block": "sampler-1",
+      "to_port": "frame-in"
+    },
+    {
+      "from_block": "sampler-1",
+      "from_port": "frame-out",
+      "to_block": "roi-1",
+      "to_port": "frame-in"
+    },
+    {
+      "from_block": "roi-1",
+      "from_port": "frame-out",
+      "to_block": "resize-1",
+      "to_port": "frame-in"
+    },
+    {
+      "from_block": "resize-1",
+      "from_port": "frame-out",
+      "to_block": "gray-1",
+      "to_port": "frame-in"
+    },
+    {
+      "from_block": "gray-1",
+      "from_port": "frame-out",
+      "to_block": "clahe-1",
+      "to_port": "frame-in"
+    },
+    {
+      "from_block": "clahe-1",
+      "from_port": "frame-out",
+      "to_block": "denoise-1",
+      "to_port": "frame-in"
+    },
+    {
+      "from_block": "denoise-1",
+      "from_port": "frame-out",
+      "to_block": "fire-det-1",
+      "to_port": "frame-in"
+    },
+    {
+      "from_block": "denoise-1",
+      "from_port": "frame-out",
+      "to_block": "motion-1",
+      "to_port": "frame-in"
+    },
+    {
+      "from_block": "denoise-1",
+      "from_port": "frame-out",
+      "to_block": "scene-1",
+      "to_port": "frame-in"
+    },
+    {
+      "from_block": "denoise-1",
+      "from_port": "frame-out",
+      "to_block": "anomaly-1",
+      "to_port": "frame-in"
+    },
+    {
+      "from_block": "fire-det-1",
+      "from_port": "frame-out",
+      "to_block": "tracker-1",
+      "to_port": "frame-in"
+    },
+    {
+      "from_block": "fire-det-1",
+      "from_port": "boxes-out",
+      "to_block": "tracker-1",
+      "to_port": "boxes-in"
+    },
+    {
+      "from_block": "tracker-1",
+      "from_port": "frame-out",
+      "to_block": "anon-1",
+      "to_port": "frame-in"
+    },
+    {
+      "from_block": "tracker-1",
+      "from_port": "boxes-out",
+      "to_block": "anon-1",
+      "to_port": "boxes-in"
+    },
+    {
+      "from_block": "anon-1",
+      "from_port": "frame-out",
+      "to_block": "annotator-1",
+      "to_port": "frame-in"
+    },
+    {
+      "from_block": "tracker-1",
+      "from_port": "boxes-out",
+      "to_block": "annotator-1",
+      "to_port": "boxes-in"
+    },
+    {
+      "from_block": "anon-1",
+      "from_port": "frame-out",
+      "to_block": "heatmap-1",
+      "to_port": "frame-in"
+    },
+    {
+      "from_block": "tracker-1",
+      "from_port": "boxes-out",
+      "to_block": "heatmap-1",
+      "to_port": "boxes-in"
+    },
+    {
+      "from_block": "anon-1",
+      "from_port": "frame-out",
+      "to_block": "recorder-1",
+      "to_port": "frame-in"
+    },
+    {
+      "from_block": "anomaly-1",
+      "from_port": "score-out",
+      "to_block": "gate-1",
+      "to_port": "score-in"
+    },
+    {
+      "from_block": "gate-1",
+      "from_port": "score-out",
+      "to_block": "alert-1",
+      "to_port": "score-in"
+    },
+    {
+      "from_block": "fire-det-1",
+      "from_port": "frame-out",
+      "to_block": "logger-1",
+      "to_port": "frame-in"
+    },
+    {
+      "from_block": "logger-1",
+      "from_port": "frame-out",
+      "to_block": "dispatch-1",
+      "to_port": "frame-in"
+    },
+    {
+      "from_block": "tracker-1",
+      "from_port": "frame-out",
+      "to_block": "dispatch-1",
+      "to_port": "frame-in"
+    },
+    {
+      "from_block": "tracker-1",
+      "from_port": "boxes-out",
+      "to_block": "dispatch-1",
+      "to_port": "boxes-in"
+    }
+  ]
+}

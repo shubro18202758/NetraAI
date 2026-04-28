@@ -183,13 +183,14 @@ class HealthStatus:
 
     healthy: bool
     gpu_available: bool
-    ollama_reachable: bool
+    swarm_healthy: bool
     database_connected: bool
     streams_connected: int
     streams_total: int
     offload_mode: OffloadMode
     mode: str = "pipeline"
     details: dict[str, str] = field(default_factory=dict)
+    swarm_pool: dict[str, int] = field(default_factory=dict)
 
 
 # ── Camera source DTO ─────────────────────────────────────────────

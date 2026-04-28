@@ -53,23 +53,23 @@ export function CanvasStatsOverlay() {
 
   return (
     <div className="absolute top-14 left-3 z-10 pointer-events-none select-none">
-      <div className="w-44 rounded-md border border-slate-700/30 bg-[#111827]/90 backdrop-blur p-2.5 pointer-events-auto">
+      <div className="w-44 rounded-md border border-2 border-orange-300 bg-white shadow-md shadow-orange-200/30 backdrop-blur p-2.5 pointer-events-auto">
         {/* Title */}
-        <span className="text-[10px] font-medium text-slate-400 mb-2 block">Pipeline</span>
+        <span className="text-[10px] font-medium text-stone-400 mb-2 block">Pipeline</span>
 
         {/* Topology row */}
         <div className="flex gap-3 mb-2">
           <div className="flex flex-col">
-            <span className="text-[13px] font-semibold text-slate-200 tabular-nums">{blocks.length}</span>
-            <span className="text-[9px] text-slate-500">Nodes</span>
+            <span className="text-[13px] font-semibold text-stone-800 tabular-nums">{blocks.length}</span>
+            <span className="text-[9px] text-stone-500">Nodes</span>
           </div>
           <div className="flex flex-col">
-            <span className="text-[13px] font-semibold text-slate-200 tabular-nums">{connections.length}</span>
-            <span className="text-[9px] text-slate-500">Edges</span>
+            <span className="text-[13px] font-semibold text-stone-800 tabular-nums">{connections.length}</span>
+            <span className="text-[9px] text-stone-500">Edges</span>
           </div>
           <div className="flex flex-col">
-            <span className="text-[13px] font-semibold text-slate-200 tabular-nums">{catEntries.length}</span>
-            <span className="text-[9px] text-slate-500">Stages</span>
+            <span className="text-[13px] font-semibold text-stone-800 tabular-nums">{catEntries.length}</span>
+            <span className="text-[9px] text-stone-500">Stages</span>
           </div>
         </div>
 
@@ -78,25 +78,25 @@ export function CanvasStatsOverlay() {
           {catEntries.map(([cat, count]) => (
             <div key={cat} className="flex items-center gap-1.5">
               <div className="h-1.5 w-1.5 rounded-full shrink-0" style={{ backgroundColor: getCategoryColor(cat) }} />
-              <span className="text-[10px] text-slate-400 flex-1 truncate">{cat}</span>
-              <span className="text-[10px] tabular-nums text-slate-500">{count}</span>
+              <span className="text-[10px] text-stone-400 flex-1 truncate">{cat}</span>
+              <span className="text-[10px] tabular-nums text-stone-500">{count}</span>
             </div>
           ))}
         </div>
 
         {/* Data flow */}
-        <div className="border-t border-slate-700/30 pt-1.5 space-y-0.5">
+        <div className="border-t border-orange-200 pt-1.5 space-y-0.5">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] text-slate-500">Sources</span>
-            <span className="text-[10px] text-slate-400 tabular-nums">{stats.sourceNodes}</span>
+            <span className="text-[10px] text-stone-500">Sources</span>
+            <span className="text-[10px] text-stone-400 tabular-nums">{stats.sourceNodes}</span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-[10px] text-slate-500">Sinks</span>
-            <span className="text-[10px] text-slate-400 tabular-nums">{stats.sinkNodes}</span>
+            <span className="text-[10px] text-stone-500">Sinks</span>
+            <span className="text-[10px] text-stone-400 tabular-nums">{stats.sinkNodes}</span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-[10px] text-slate-500">Configured</span>
-            <span className={`text-[10px] tabular-nums ${stats.withInstruction === blocks.length ? "text-emerald-400/70" : "text-amber-400/60"}`}>
+            <span className="text-[10px] text-stone-500">Configured</span>
+            <span className={`text-[10px] tabular-nums ${stats.withInstruction === blocks.length ? "text-amber-600/70" : "text-amber-600/60"}`}>
               {stats.withInstruction}/{blocks.length}
             </span>
           </div>
@@ -104,17 +104,17 @@ export function CanvasStatsOverlay() {
 
         {/* Execution status */}
         {(stats.running > 0 || stats.success > 0 || stats.errored > 0) && (
-          <div className="border-t border-slate-700/30 pt-1.5 mt-1.5 flex gap-2">
-            {stats.running > 0 && <span className="text-[10px] text-slate-400">{stats.running} running</span>}
-            {stats.success > 0 && <span className="text-[10px] text-emerald-400/60">{stats.success} done</span>}
+          <div className="border-t border-orange-200 pt-1.5 mt-1.5 flex gap-2">
+            {stats.running > 0 && <span className="text-[10px] text-stone-400">{stats.running} running</span>}
+            {stats.success > 0 && <span className="text-[10px] text-amber-600/60">{stats.success} done</span>}
             {stats.errored > 0 && <span className="text-[10px] text-red-400/60">{stats.errored} failed</span>}
           </div>
         )}
 
         {/* Readiness */}
         <div className="mt-2 flex items-center gap-1.5">
-          <span className={`h-1.5 w-1.5 rounded-full ${stats.withInstruction === blocks.length ? "bg-emerald-500/60" : "bg-amber-400/50"}`} />
-          <span className={`text-[10px] ${stats.withInstruction === blocks.length ? "text-emerald-400/60" : "text-amber-400/50"}`}>
+          <span className={`h-1.5 w-1.5 rounded-full ${stats.withInstruction === blocks.length ? "bg-amber-500/60" : "bg-amber-400/50"}`} />
+          <span className={`text-[10px] ${stats.withInstruction === blocks.length ? "text-amber-600/60" : "text-amber-600/50"}`}>
             {stats.withInstruction === blocks.length ? "Ready" : "Needs config"}
           </span>
         </div>

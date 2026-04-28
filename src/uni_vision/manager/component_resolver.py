@@ -130,7 +130,7 @@ class ComponentResolver:
         registry: ComponentRegistry,
         hub_client: HubClient,
         *,
-        llm_client: Any | None = None,
+        llm_client: Any | None = None,  # Qwen 3.5 LLM client for open search
         lifecycle: ComponentLifecycle | None = None,
         dependency_resolver: DependencyConflictResolver | None = None,
         vram_limit_mb: int = 8192,
@@ -138,7 +138,7 @@ class ComponentResolver:
     ) -> None:
         self._registry = registry
         self._hub = hub_client
-        self._llm = llm_client
+        self._llm = llm_client  # Qwen 3.5 LLM client (optional)
         self._lifecycle = lifecycle
         self._dep_resolver = dependency_resolver
         self._vram_limit = vram_limit_mb

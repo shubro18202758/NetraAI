@@ -2,12 +2,12 @@
 
 AgentCoordinator is the single entry-point for user ↔ agent
 interaction.  It owns the AgentLoop, ToolRegistry, WorkingMemory,
-AgentLLMClient, and the lifecycle of all agent resources.
+and the lifecycle of all agent resources.
 
 Usage (in the API lifespan)::
 
     coordinator = AgentCoordinator(config)
-    await coordinator.start()            # warm up LLM, register tools
+    await coordinator.start()            # register tools
     response = await coordinator.chat("How many detections today?")
     await coordinator.shutdown()
 """
@@ -23,11 +23,9 @@ from typing import Any
 from uni_vision.agent.audit import AuditEntry, AuditTrail
 from uni_vision.agent.intent import classify_intent
 from uni_vision.agent.knowledge import KnowledgeBase
-from uni_vision.agent.llm_client import AgentLLMClient
 from uni_vision.agent.loop import AgentLoop, AgentResponse
 from uni_vision.agent.memory import WorkingMemory
 from uni_vision.agent.monitor import AutonomousMonitor
-from uni_vision.agent.navarasa_client import NavarasaClient
 from uni_vision.agent.sessions import SessionManager
 from uni_vision.agent.sub_agents import AgentRole, MultiAgentRouter, route_to_role
 from uni_vision.agent.tools import ToolRegistry
@@ -48,9 +46,7 @@ class ToolExecutionContext:
     knowledge_base: Any = None
     graph_engine: Any = None
     block_registry: Any = None
-    # LLM clients — needed by the workflow designer tool
-    _llm_client: Any = None
-    _navarasa_client: Any = None
+    _llm_client: Any = None  # OllamaClient for the primary Swarm model
 
 
 # ── Agent coordinator ────────────────────────────────────────────
@@ -71,12 +67,25 @@ class AgentCoordinator:
         self._config = config
         agent_cfg = getattr(config, "agent", None) or _FallbackAgentConfig()
 
-        # Core components
-        self._llm_client = AgentLLMClient(
-            config=config.ollama,
-            timeout_s=agent_cfg.llm_timeout_s,
-            max_tokens=agent_cfg.max_tokens,
-        )
+        # Build LLM client (local Ollama (Qwen 3.5 9B Q4_K_M))
+        from uni_vision.agent.llm_client import build_ollama_client
+
+        if agent_cfg.enabled:
+            try:
+                self._llm_client = build_ollama_client(config)
+            except Exception:
+                # Tolerate missing Ollama config at construction time; the API
+                # lifespan will inject a shared swarm via app.state and the
+                # agent will receive the wired client at start().
+                import logging
+
+                logging.getLogger(__name__).warning(
+                    "coordinator_llm_client_init_deferred", exc_info=True
+                )
+                self._llm_client = None
+        else:
+            self._llm_client = None
+
         self._registry = ToolRegistry()
         self._memory = WorkingMemory(max_tokens=agent_cfg.memory_budget_tokens)
         self._loop = AgentLoop(
@@ -89,19 +98,6 @@ class AgentCoordinator:
         self._audit = AuditTrail()
         self._monitor: AutonomousMonitor | None = None
         self._router: MultiAgentRouter | None = None
-
-        # Navarasa 2.0 7B — conversational & interactive UI LLM (no pipeline involvement)
-        navarasa_cfg = getattr(config, "navarasa", None)
-        if navarasa_cfg and navarasa_cfg.enabled:
-            self._navarasa_client = NavarasaClient(navarasa_cfg)
-            logger.info(
-                "navarasa_enabled model=%s lang=%s",
-                navarasa_cfg.model,
-                navarasa_cfg.default_language,
-            )
-        else:
-            self._navarasa_client = None
-            logger.info("navarasa_disabled")
 
         # Execution context (populated on start)
         self._context = ToolExecutionContext(config=config)
@@ -133,7 +129,6 @@ class AgentCoordinator:
         self._context.pipeline = pipeline
         self._context.knowledge_base = self._knowledge
         self._context._llm_client = self._llm_client
-        self._context._navarasa_client = self._navarasa_client
 
         # Restore persisted knowledge from database
         if pg_client is not None:
@@ -200,13 +195,6 @@ class AgentCoordinator:
                 logger.info("agent_knowledge_saved")
             except Exception:
                 logger.warning("agent_knowledge_save_failed", exc_info=True)
-
-        await self._llm_client.close()
-
-        # Close Navarasa conversational UI LLM
-        if self._navarasa_client is not None:
-            await self._navarasa_client.close()
-            logger.info("navarasa_client_closed")
 
         self._started = False
         logger.info("agent_coordinator_shutdown")
@@ -361,85 +349,6 @@ class AgentCoordinator:
     def is_running(self) -> bool:
         return self._started
 
-    # ── Autonomous workflow design ────────────────────────────────
-
-    async def design_workflow(
-        self,
-        description: str,
-        language: str = "auto",
-        *,
-        session_id: str | None = None,
-        progress_fn: Any = None,
-        model_router: Any = None,
-    ) -> dict:
-        """Design a pipeline workflow from natural language.
-
-        This is the dedicated entry-point for the autonomous NL→workflow
-        feature.  It bypasses the ReAct loop and calls the
-        WorkflowDesigner directly for reliability.
-
-        Returns the WorkflowDesignResult as a dict.
-        """
-        from uni_vision.agent.workflow_designer import WorkflowDesigner
-
-        if not self._started:
-            return {"success": False, "error": "Agent not started"}
-
-        designer = WorkflowDesigner(
-            llm_client=self._llm_client,
-            navarasa_client=self._navarasa_client,
-            model_router=model_router,
-        )
-        result = await designer.design(
-            description,
-            language=language,
-            progress_fn=progress_fn,
-        )
-
-        # Record in audit trail
-        self._audit.record(
-            AuditEntry(
-                session_id=session_id,
-                intent="workflow_design",
-                agent_role="workflow_designer",
-                action="design_workflow",
-                arguments={"description": description[:200], "language": language},
-                result=f"success={result.success} blocks={len(result.graph.get('blocks', [])) if result.graph else 0}",
-                success=result.success,
-                elapsed_ms=result.total_elapsed_ms,
-            )
-        )
-
-        # Record in session
-        if session_id:
-            session = self._sessions.create_session(session_id)
-            session.add_turn("user", description)
-            summary = (
-                f"Designed workflow: {result.graph['project']['name']}"
-                if result.success and result.graph
-                else f"Workflow design failed: {result.error}"
-            )
-            session.add_turn("assistant", summary)
-
-        return {
-            "success": result.success,
-            "graph": result.graph,
-            "phases": [
-                {
-                    "name": p.name,
-                    "message": p.message,
-                    "elapsed_ms": p.elapsed_ms,
-                    "success": p.success,
-                }
-                for p in result.phases
-            ],
-            "detected_language": result.detected_language,
-            "english_input": result.english_input,
-            "original_input": result.original_input,
-            "error": result.error,
-            "total_elapsed_ms": result.total_elapsed_ms,
-        }
-
     @property
     def indian_contextualizer(self) -> Any | None:
         """Access the Indian contextualiser (None if Navarasa is disabled)."""
@@ -466,7 +375,7 @@ class AgentCoordinator:
 
 @dataclass
 class _FallbackAgentConfig:
-    """Sensible defaults when AgentConfig is absent."""
+    """Sensible defaults when manager config is absent."""
 
     enabled: bool = True
     max_iterations: int = 10

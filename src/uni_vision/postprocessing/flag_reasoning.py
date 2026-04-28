@@ -37,7 +37,7 @@ class EvidenceType(str, Enum):
     OCR_CONFIDENCE = "ocr_confidence"
     REGEX_MISMATCH = "regex_mismatch"
     CHARACTER_CORRECTION = "character_correction"
-    LLM_ADJUDICATION = "llm_adjudication"
+    ADJUDICATION = "adjudication"
     TEMPORAL_PATTERN = "temporal_pattern"
     COMPONENT_DEGRADATION = "component_degradation"
     MULTI_ENGINE_DISAGREEMENT = "multi_engine_disagreement"
@@ -118,7 +118,7 @@ class FlagReasoningEngine:
     _SEVERITY_MAP: dict[str, str] = {
         "low_confidence": FlagSeverity.MEDIUM.value,
         "regex_fail": FlagSeverity.HIGH.value,
-        "llm_error": FlagSeverity.MEDIUM.value,
+        "adjudication_error": FlagSeverity.MEDIUM.value,
         "fallback": FlagSeverity.LOW.value,
         "parse_fail": FlagSeverity.HIGH.value,
         "unreadable": FlagSeverity.CRITICAL.value,
@@ -177,25 +177,25 @@ class FlagReasoningEngine:
             evidence.extend(fmt_evidence)
             reasoning_chain.extend(fmt_reasoning)
 
-        # ── Step 5: LLM adjudication analysis ─────────────────────
+        # ── Step 5: Adjudication analysis ─────────────────────
         if adjudication_result:
             adj_evidence, adj_reasoning = self._analyze_adjudication(
                 adjudication_result,
             )
             evidence.extend(adj_evidence)
             reasoning_chain.extend(adj_reasoning)
-        elif validation_status == "llm_error":
+        elif validation_status == "adjudication_error":
             evidence.append(
                 EvidenceItem(
-                    evidence_type=EvidenceType.LLM_ADJUDICATION.value,
-                    label="LLM Adjudication Failed",
-                    description="The consensus adjudicator (LLM) failed to produce a result. "
-                    "This may indicate model overload, timeout, or VRAM pressure.",
+                    evidence_type=EvidenceType.ADJUDICATION.value,
+                    label="Adjudication Failed",
+                    description="The consensus adjudicator failed to produce a result. "
+                    "This may indicate engine overload or timeout.",
                     severity=FlagSeverity.MEDIUM.value,
                 )
             )
             reasoning_chain.append(
-                "LLM adjudication was attempted but failed — the system fell back to deterministic validation."
+                "Adjudication was attempted but failed — the system fell back to deterministic validation."
             )
 
         # ── Step 6: Pipeline telemetry analysis ───────────────────
@@ -210,7 +210,7 @@ class FlagReasoningEngine:
                 EvidenceItem(
                     evidence_type=EvidenceType.IMAGE_QUALITY.value,
                     label="Plate Unreadable",
-                    description="Neither deterministic validation nor LLM adjudication could extract "
+                    description="No validation method could extract "
                     "a valid plate number. The plate image may be occluded, damaged, or too low resolution.",
                     severity=FlagSeverity.CRITICAL.value,
                 )
@@ -244,7 +244,7 @@ class FlagReasoningEngine:
         headlines = {
             "low_confidence": f"Low OCR confidence for plate '{plate}' on {camera}",
             "regex_fail": f"Plate '{plate}' does not match any known format pattern",
-            "llm_error": f"LLM adjudication failed for plate '{plate}' — using fallback",
+            "adjudication_error": f"Adjudication failed for plate '{plate}' — using fallback",
             "fallback": f"Plate '{plate}' resolved via fallback path (adjudicator skipped)",
             "parse_fail": f"OCR output for '{plate}' could not be parsed into a valid plate format",
             "unreadable": f"Plate on {camera} is completely unreadable — all engines failed",
@@ -364,12 +364,12 @@ class FlagReasoningEngine:
         adj_reasoning_text = adj_result.get("reasoning", "")
 
         if adj_reasoning_text:
-            reasoning.append(f"LLM adjudicator analysis: {adj_reasoning_text}")
+            reasoning.append(f"Adjudicator analysis: {adj_reasoning_text}")
 
         evidence.append(
             EvidenceItem(
-                evidence_type=EvidenceType.LLM_ADJUDICATION.value,
-                label="LLM Adjudication Result",
+                evidence_type=EvidenceType.ADJUDICATION.value,
+                label="Adjudication Result",
                 description=f"Adjudicator returned '{adj_plate}' at {adj_conf:.1%} confidence",
                 metric_value=round(adj_conf, 4),
                 severity=FlagSeverity.MEDIUM.value if adj_conf < 0.7 else FlagSeverity.LOW.value,

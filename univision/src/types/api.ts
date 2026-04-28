@@ -5,8 +5,17 @@
 export interface HealthResponse {
   healthy: boolean;
   mode?: string;
+  uptime_seconds?: number;
   gpu_available?: boolean;
+  gpu_name?: string;
+  gpu_total_mb?: number;
+  gpu_used_mb?: number;
+  gpu_free_mb?: number;
+  gpu_util_pct?: number;
+  gpu_mem_util_pct?: number;
   ollama_reachable?: boolean;
+  ollama_model?: string;
+  ollama_base_url?: string;
   database_connected?: boolean;
   streams_connected?: number;
   streams_total?: number;
@@ -146,6 +155,28 @@ export interface AgentStatus {
   available_tools: string[];
 }
 
+// ── Landing-page Assistant (Gemini) ──────────────────────────────
+
+export interface AssistantTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface AssistantChatRequest {
+  message: string;
+  history?: AssistantTurn[];
+  session_id?: string;
+}
+
+export interface AssistantChatResponse {
+  answer: string;
+  suggestions: string[];
+  model: string;
+  elapsed_ms: number;
+  grounded: boolean;
+  session_id?: string | null;
+}
+
 export interface FeedbackRequest {
   detection_id: string;
   feedback_type: "confirm" | "correct" | "reject";
@@ -223,43 +254,6 @@ export interface AgentStreamFrame {
   elapsed_ms?: number;
   success?: boolean;
   session_id?: string;
-  /** Workflow design streaming fields */
-  locked?: boolean;
-  phase?: string;
-  message?: string;
-  graph?: Record<string, unknown>;
-  phases?: WorkflowPhaseDetail[];
-  detected_language?: string;
-  english_input?: string;
-  original_input?: string;
-  error?: string;
-  total_elapsed_ms?: number;
-}
-
-// ── Workflow Design ──────────────────────────────────────────────
-
-export interface WorkflowPhaseDetail {
-  name: string;
-  message: string;
-  elapsed_ms: number;
-  success: boolean;
-}
-
-export interface DesignWorkflowRequest {
-  description: string;
-  language?: string;
-  session_id?: string;
-}
-
-export interface DesignWorkflowResponse {
-  success: boolean;
-  graph?: Record<string, unknown>;
-  phases: WorkflowPhaseDetail[];
-  detected_language?: string;
-  english_input?: string;
-  original_input?: string;
-  error?: string;
-  total_elapsed_ms: number;
 }
 
 // ── Pipeline Stats ───────────────────────────────────────────────
@@ -565,11 +559,21 @@ export type PipelineEventType =
   | "pipeline_idle"
   | "queue_status"
   | "analysis_result"
+  | "model_activity"
   | "job_created"
   | "job_phase_changed"
   | "component_provisioned"
   | "job_flushing"
-  | "job_flush_complete";
+  | "job_flush_complete"
+  | "pipeline_stall"
+  // Autonomous pipeline events
+  | "autonomous_phase"
+  | "autonomous_resource_downloading"
+  | "autonomous_resource_ready"
+  | "autonomous_model_loaded"
+  | "autonomous_frame_processed"
+  | "autonomous_anomaly_flagged"
+  | "autonomous_complete";
 
 export interface PipelineStageEvent {
   type: PipelineEventType;
@@ -591,6 +595,9 @@ export interface PipelineStageEvent {
   analysis?: Record<string, unknown>;
   // Manager Agent lifecycle fields (job_* / component_* events)
   data?: Record<string, unknown>;
+  // Model activity fields
+  model_name?: string;
+  action?: string;
 }
 
 // ── Manager Agent Job Lifecycle ──────────────────────────────────
@@ -639,4 +646,158 @@ export interface TechnicalMetricsResponse {
   media_constraints: Record<string, unknown>;
   bottlenecks: TechnicalBottleneck[];
   generated_at_utc: string;
+}
+
+// ── Autonomous Pipeline ──────────────────────────────────────────
+
+export type AutonomousPhase = "plan" | "scout" | "acquire" | "detect" | "analyse" | "cleanup" | "complete";
+export type AutonomousPhaseStatus = "started" | "complete" | "error";
+
+/** Block summary passed from the composed workflow graph. */
+export interface WorkflowBlockSummary {
+  id: string;
+  type: string;
+  label: string;
+  category: string;
+  instruction?: string;
+  config: Record<string, string | number | boolean>;
+}
+
+/** Composed workflow context forwarded to the autonomous pipeline. */
+export interface WorkflowContext {
+  /** The original compose prompt (e.g. "Detect fire in surveillance"). */
+  compose_prompt: string;
+  /** Block summaries from the workflow graph. */
+  blocks: WorkflowBlockSummary[];
+  /** Connection edges between blocks. */
+  connections: Array<{ from_block: string; to_block: string }>;
+}
+
+export interface AutonomousStartRequest {
+  prompt: string;
+  source_url: string;
+  max_frames?: number;
+  stop_on_first_anomaly?: boolean;
+  /** Optional workflow context from the Agentic Compose graph. */
+  workflow_context?: WorkflowContext;
+}
+
+export interface AutonomousStartResponse {
+  job_id: string;
+  status: string;
+  prompt: string;
+  source_url: string;
+}
+
+export interface AutonomousDetection {
+  class_name: string;
+  confidence: number;
+  bbox?: { x1: number; y1: number; x2: number; y2: number };
+  frame_index: number;
+  source: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface AutonomousAnalysis {
+  anomaly_description: string;
+  chain_of_thought: string[];
+  risk_level: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  risk_analysis: {
+    likelihood_of_escalation?: string;
+    impact_severity?: string;
+    risk_score?: number;
+    affected_areas?: string[];
+    escalation_potential?: string;
+    industry_standards_referenced?: string[];
+    confidence_assessment?: string;
+  };
+  impact_analysis: {
+    immediate_impact?: string;
+    cascading_effects?: string[];
+    mitigation_actions?: string[];
+    long_term_recommendations?: string[];
+  };
+  situational_context?: {
+    scene_description?: string;
+    anomaly_behaviour?: string;
+    environmental_factors?: string[];
+    critical_observations?: string[];
+  };
+  predictive_assessment?: {
+    t_plus_5min?: string;
+    t_plus_30min?: string;
+    t_plus_1hr?: string;
+    worst_case_scenario?: string;
+    intervention_window?: string;
+  };
+  operational_response?: {
+    immediate_actions?: string[];
+    resource_requirements?: string[];
+    notification_chain?: string[];
+    containment_strategy?: string;
+  };
+  technicalities?: {
+    orchestrator?: {
+      name?: string;
+      variant?: string;
+      role?: string;
+    };
+    processing_pipeline?: string[];
+    packages_used?: {
+      name: string;
+      version: string;
+      category?: string;
+      role?: string;
+    }[];
+    models_used?: {
+      name: string;
+      type: string;
+      framework?: string;
+    }[];
+    inference_engine?: {
+      executor_type?: string;
+      task?: string;
+      model_identifier?: string;
+      confidence_threshold?: number;
+      target_labels?: string[];
+    };
+    hardware_utilization?: string;
+  };
+  performance_metrics?: {
+    detection_accuracy_assessment?: string;
+    precision_estimate?: number;
+    recall_estimate?: number;
+    f1_score_estimate?: number;
+    avg_inference_ms?: number;
+    processing_fps?: number;
+    confidence_analysis?: {
+      mean?: number;
+      std_dev?: number;
+      min?: number;
+      max?: number;
+    };
+    spatial_coverage?: string;
+    temporal_consistency?: string;
+    false_positive_assessment?: string;
+    false_negative_assessment?: string;
+  };
+  summary: string;
+}
+
+export interface AutonomousResultResponse {
+  job_id: string;
+  status: string;
+  source_url: string;
+  result?: {
+    job_id: string;
+    total_frames: number;
+    anomaly_frames: number;
+    first_anomaly_frame: number | null;
+    detections: AutonomousDetection[];
+    analysis: AutonomousAnalysis;
+    cleanup_summary: Record<string, unknown>;
+    phases_completed: AutonomousPhase[];
+    total_elapsed_ms: number;
+    error: string | null;
+  };
 }

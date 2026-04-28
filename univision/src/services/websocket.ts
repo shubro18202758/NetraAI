@@ -117,23 +117,6 @@ function waitForAgentWsOpen(timeoutMs = 5000): Promise<boolean> {
   });
 }
 
-export async function sendWorkflowDesignMessage(
-  description: string,
-  language: string = "auto",
-  sessionId?: string,
-): Promise<void> {
-  const ready = await waitForAgentWsOpen();
-  if (!ready || agentWs?.readyState !== WebSocket.OPEN) return;
-  agentWs.send(
-    JSON.stringify({
-      type: "design_workflow",
-      message: description,
-      language,
-      session_id: sessionId,
-    }),
-  );
-}
-
 export function onAgentStream(cb: (frame: AgentStreamFrame) => void): Unsubscribe {
   agentListeners.add(cb);
   return () => agentListeners.delete(cb);

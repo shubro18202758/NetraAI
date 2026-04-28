@@ -67,18 +67,18 @@ export function NodeContextMenu({ blockId, x, y, onClose }: NodeContextMenuProps
   return (
     <div
       ref={menuRef}
-      className="fixed z-[100] min-w-[200px] rounded-md bg-[#111827]/95 backdrop-blur-md border border-slate-700/40 shadow-2xl py-1.5 animate-in fade-in zoom-in-95"
+      className="fixed z-[100] min-w-[200px] rounded-md bg-white backdrop-blur-md border-2 border-orange-300 shadow-2xl shadow-orange-200/30 py-1.5 animate-in fade-in zoom-in-95"
       style={{ left: x, top: y }}
     >
       {/* Header */}
-      <div className="px-3 py-2 border-b border-slate-700/40">
-        <p className="text-[11px] font-semibold text-slate-300 truncate">{block.label}</p>
-        <p className="text-[10px] text-slate-500 uppercase tracking-wider">{block.category}</p>
+      <div className="px-3 py-2 border-b border-orange-200">
+        <p className="text-[11px] font-semibold text-stone-700 truncate">{block.label}</p>
+        <p className="text-[10px] text-stone-500 uppercase tracking-wider">{block.category}</p>
       </div>
 
       {items.map((item, i) => {
         if ("divider" in item) {
-          return <div key={i} className="my-1 border-t border-slate-700/50" />;
+          return <div key={i} className="my-1 border-t border-orange-200" />;
         }
         return (
           <button
@@ -87,13 +87,13 @@ export function NodeContextMenu({ blockId, x, y, onClose }: NodeContextMenuProps
             className={`w-full flex items-center gap-3 px-3 py-2 text-left text-xs transition-colors ${
               item.danger
                 ? "text-red-400 hover:bg-red-500/20 hover:text-red-300"
-                : "text-slate-300 hover:bg-slate-700/60 hover:text-white"
+                : "text-stone-700 hover:bg-orange-100 hover:text-white"
             }`}
           >
             <span className="shrink-0">{item.icon}</span>
             <span className="flex-1 font-medium">{item.label}</span>
             {item.shortcut && (
-              <span className="text-[10px] text-slate-500 font-mono">{item.shortcut}</span>
+              <span className="text-[10px] text-stone-500 font-mono">{item.shortcut}</span>
             )}
           </button>
         );

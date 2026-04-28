@@ -16,14 +16,14 @@ export function BlockPort({ port }: { port: PortDefinition }) {
           width: 10,
           height: 10,
           border: `2px solid ${color}`,
-          background: "#0f1d32",
+          background: "#FFFFFF",
           borderRadius: "50%",
           [isInput ? "marginLeft" : "marginRight"]: -5,
           boxShadow: `0 0 5px ${color}40`,
           transition: "all 0.15s ease",
         }}
       />
-      <span className="text-[8px] text-slate-500 font-medium select-none tracking-wide">{port.name}</span>
+      <span className="text-[8px] text-stone-500 font-medium select-none tracking-wide">{port.name}</span>
     </div>
   );
 }

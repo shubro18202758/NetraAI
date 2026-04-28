@@ -71,17 +71,17 @@ const COMPONENT_STATUS_COLOR: Record<string, string> = {
 };
 
 const SCENARIO_STYLE: Record<string, { border: string; bg: string; text: string }> = {
-  best_case: { border: "border-emerald-800/40", bg: "bg-emerald-950/30", text: "text-emerald-400" },
-  likely: { border: "border-amber-800/40", bg: "bg-amber-950/30", text: "text-amber-400" },
+  best_case: { border: "border-amber-800/40", bg: "bg-amber-100/30", text: "text-amber-600" },
+  likely: { border: "border-amber-800/40", bg: "bg-amber-100/30", text: "text-amber-600" },
   worst_case: { border: "border-rose-800/40", bg: "bg-rose-950/30", text: "text-rose-400" },
 };
 
 /* ── Trend icon ───────────────────────────────────────────────── */
 
 function TrendIcon({ trend }: { trend: string }) {
-  if (trend === "improving") return <TrendingDown size={10} className="text-emerald-400" />;
+  if (trend === "improving") return <TrendingDown size={10} className="text-amber-600" />;
   if (trend === "degrading") return <TrendingUp size={10} className="text-rose-400" />;
-  return <Minus size={10} className="text-slate-500" />;
+  return <Minus size={10} className="text-stone-500" />;
 }
 
 /* ── Risk Gauge ───────────────────────────────────────────────── */
@@ -99,7 +99,7 @@ function RiskGauge({ score, level }: { score: number; level: string }) {
         <path
           d="M 10 65 A 50 50 0 0 1 110 65"
           fill="none"
-          stroke="#1e293b"
+          stroke="#FFF8F0"
           strokeWidth="8"
           strokeLinecap="round"
         />
@@ -116,7 +116,7 @@ function RiskGauge({ score, level }: { score: number; level: string }) {
         <text x="60" y="55" textAnchor="middle" className="text-lg font-black" fill={color}>
           {score.toFixed(0)}
         </text>
-        <text x="60" y="68" textAnchor="middle" className="text-[8px] font-bold uppercase tracking-wider" fill="#94a3b8">
+        <text x="60" y="68" textAnchor="middle" className="text-[8px] font-bold uppercase tracking-wider" fill="#8B7355">
           {level}
         </text>
       </svg>
@@ -134,18 +134,18 @@ function ScenarioCard({ scenario }: { scenario: ScenarioProjection }) {
         <span className={clsx("text-[10px] font-bold uppercase tracking-wider", style.text)}>
           {scenario.scenario.replace(/_/g, " ")}
         </span>
-        <span className="text-[10px] font-mono text-slate-500">
+        <span className="text-[10px] font-mono text-stone-500">
           {(scenario.probability * 100).toFixed(0)}% prob
         </span>
       </div>
-      <p className="text-xs font-semibold text-slate-200 mb-1">{scenario.title}</p>
-      <p className="text-[11px] text-slate-400 mb-2 leading-relaxed">{scenario.description}</p>
+      <p className="text-xs font-semibold text-stone-800 mb-1">{scenario.title}</p>
+      <p className="text-[11px] text-stone-400 mb-2 leading-relaxed">{scenario.description}</p>
 
       <div className="flex items-center gap-4 mb-2">
         <div>
-          <span className="text-[9px] text-slate-500 block">Impact</span>
+          <span className="text-[9px] text-stone-500 block">Impact</span>
           <div className="flex items-center gap-1">
-            <div className="h-1.5 w-16 rounded-full bg-slate-800 overflow-hidden">
+            <div className="h-1.5 w-16 rounded-full bg-orange-50 overflow-hidden">
               <div
                 className="h-full rounded-full transition-all duration-500"
                 style={{
@@ -154,12 +154,12 @@ function ScenarioCard({ scenario }: { scenario: ScenarioProjection }) {
                 }}
               />
             </div>
-            <span className="text-[9px] font-mono text-slate-400">{scenario.impact_score.toFixed(0)}</span>
+            <span className="text-[9px] font-mono text-stone-400">{scenario.impact_score.toFixed(0)}</span>
           </div>
         </div>
         <div>
-          <span className="text-[9px] text-slate-500 block">Resolution</span>
-          <span className="text-[10px] text-slate-300">{scenario.time_to_resolution}</span>
+          <span className="text-[9px] text-stone-500 block">Resolution</span>
+          <span className="text-[10px] text-stone-700">{scenario.time_to_resolution}</span>
         </div>
       </div>
 
@@ -172,8 +172,8 @@ function ScenarioCard({ scenario }: { scenario: ScenarioProjection }) {
               <span className={clsx(
                 "rounded px-1 py-0 text-[7px] font-bold uppercase ml-auto",
                 scenario.escalation_severity === "catastrophic" ? "bg-rose-950 text-rose-400 border border-rose-800/40" :
-                scenario.escalation_severity === "severe" ? "bg-amber-950 text-amber-400 border border-amber-800/40" :
-                "bg-slate-800 text-slate-400 border border-slate-700/40",
+                scenario.escalation_severity === "severe" ? "bg-amber-100 text-amber-600 border border-amber-800/40" :
+                "bg-orange-50 text-stone-400 border border-orange-200",
               )}>
                 {scenario.escalation_severity}
               </span>
@@ -183,7 +183,7 @@ function ScenarioCard({ scenario }: { scenario: ScenarioProjection }) {
             {scenario.consequences_if_ignored.map((consequence, i) => (
               <div key={i} className="flex items-start gap-1.5">
                 <ChevronRight size={8} className="mt-0.5 text-rose-500/60 flex-shrink-0" />
-                <span className="text-[10px] text-slate-400">{consequence}</span>
+                <span className="text-[10px] text-stone-400">{consequence}</span>
               </div>
             ))}
           </div>
@@ -196,29 +196,29 @@ function ScenarioCard({ scenario }: { scenario: ScenarioProjection }) {
 /* ── Component Health Row ─────────────────────────────────────── */
 
 function ComponentHealthRow({ c }: { c: ComponentHealth }) {
-  const color = COMPONENT_STATUS_COLOR[c.status] || "#94a3b8";
+  const color = COMPONENT_STATUS_COLOR[c.status] || "#8B7355";
   return (
-    <div className="flex items-center gap-3 py-2 border-b border-slate-700/20 last:border-0">
+    <div className="flex items-center gap-3 py-2 border-b border-orange-200 last:border-0">
       <div className="w-28 flex-shrink-0">
-        <p className="text-[11px] font-medium text-slate-200 truncate">{c.component}</p>
+        <p className="text-[11px] font-medium text-stone-800 truncate">{c.component}</p>
         <p className="text-[9px] uppercase font-bold" style={{ color }}>{c.status}</p>
       </div>
       <div className="flex-1">
         <div className="flex items-center gap-1">
-          <div className="flex-1 h-2 rounded-full bg-slate-800 overflow-hidden">
+          <div className="flex-1 h-2 rounded-full bg-orange-50 overflow-hidden">
             <div
               className="h-full rounded-full transition-all duration-500"
               style={{ width: `${c.health_pct}%`, backgroundColor: color }}
             />
           </div>
-          <span className="text-[10px] font-mono text-slate-400 w-8 text-right">
+          <span className="text-[10px] font-mono text-stone-400 w-8 text-right">
             {c.health_pct.toFixed(0)}%
           </span>
         </div>
         <div className="flex gap-3 mt-0.5">
-          <span className="text-[8px] text-slate-600">Latency: {c.latency_score.toFixed(0)}</span>
-          <span className="text-[8px] text-slate-600">Reliability: {c.reliability_score.toFixed(0)}</span>
-          <span className="text-[8px] text-slate-600">Accuracy: {c.accuracy_score.toFixed(0)}</span>
+          <span className="text-[8px] text-stone-400">Latency: {c.latency_score.toFixed(0)}</span>
+          <span className="text-[8px] text-stone-400">Reliability: {c.reliability_score.toFixed(0)}</span>
+          <span className="text-[8px] text-stone-400">Accuracy: {c.accuracy_score.toFixed(0)}</span>
         </div>
       </div>
     </div>
@@ -231,10 +231,10 @@ function RadarTooltip({ active, payload }: { active?: boolean; payload?: Array<{
   if (!active || !payload?.length) return null;
   const d = payload[0].payload;
   return (
-    <div className="rounded-lg border border-slate-700/60 bg-[#0d1b2e] px-3 py-2 shadow-lg">
-      <p className="text-[10px] font-bold text-slate-200">{d.axis}</p>
-      <p className="text-xs font-mono text-amber-400">{d.score.toFixed(1)}/100</p>
-      <p className="text-[9px] text-slate-500 mt-0.5 max-w-[160px]">{d.description}</p>
+    <div className="rounded-lg border border-orange-200 bg-orange-100 px-3 py-2 shadow-lg">
+      <p className="text-[10px] font-bold text-stone-800">{d.axis}</p>
+      <p className="text-xs font-mono text-amber-600">{d.score.toFixed(1)}/100</p>
+      <p className="text-[9px] text-stone-500 mt-0.5 max-w-[160px]">{d.description}</p>
     </div>
   );
 }
@@ -260,7 +260,7 @@ export function RiskAnalysisDashboard({ detectionId, context }: Props) {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-10">
-        <div className="h-5 w-5 animate-spin rounded-full border-2 border-slate-600 border-t-slate-300" />
+        <div className="h-5 w-5 animate-spin rounded-full border-2 border-orange-200 border-t-stone-300" />
       </div>
     );
   }
@@ -294,39 +294,39 @@ export function RiskAnalysisDashboard({ detectionId, context }: Props) {
   return (
     <div className="space-y-5 p-1">
       {/* ── Header: Gauge + Summary ────────────────────────────── */}
-      <div className="rounded-xl border border-slate-700/40 bg-[#111e36]/60 p-4">
+      <div className="rounded-xl border border-orange-200 bg-white/60 p-4">
         <div className="flex items-start gap-4">
           <RiskGauge score={data.overall_risk_score} level={data.overall_risk_level} />
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1">
               <Shield size={13} className="flex-shrink-0" style={{ color: riskColor }} />
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500">
                 Overall Risk Assessment
               </span>
             </div>
-            <p className="text-[11px] text-slate-300 leading-relaxed">{data.summary}</p>
+            <p className="text-[11px] text-stone-700 leading-relaxed">{data.summary}</p>
             {data.generated_at_ms > 0 && (
-              <p className="text-[9px] text-slate-600 mt-1">Analyzed in {data.generated_at_ms.toFixed(1)}ms</p>
+              <p className="text-[9px] text-stone-400 mt-1">Analyzed in {data.generated_at_ms.toFixed(1)}ms</p>
             )}
           </div>
         </div>
       </div>
 
       {/* ── Radar Chart: Risk Dimensions ───────────────────────── */}
-      <div className="rounded-xl border border-slate-700/40 bg-[#111e36]/60 p-4">
+      <div className="rounded-xl border border-orange-200 bg-white/60 p-4">
         <div className="flex items-center gap-1.5 mb-3">
-          <Target size={12} className="text-slate-500" />
-          <h4 className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+          <Target size={12} className="text-stone-500" />
+          <h4 className="text-[10px] font-bold uppercase tracking-wider text-stone-500">
             Risk Dimensions
           </h4>
         </div>
 
         <ResponsiveContainer width="100%" height={240}>
           <RadarChart data={data.risk_dimensions} cx="50%" cy="50%" outerRadius="75%">
-            <PolarGrid stroke="#1e293b" />
+            <PolarGrid stroke="#FFF8F0" />
             <PolarAngleAxis
               dataKey="axis"
-              tick={{ fill: "#94a3b8", fontSize: 9 }}
+              tick={{ fill: "#8B7355", fontSize: 9 }}
               tickLine={false}
             />
             <PolarRadiusAxis
@@ -350,13 +350,13 @@ export function RiskAnalysisDashboard({ detectionId, context }: Props) {
         {/* Dimension details */}
         <div className="mt-3 grid grid-cols-2 gap-2">
           {data.risk_dimensions.map((d) => (
-            <div key={d.axis} className="flex items-center gap-2 rounded-lg bg-slate-800/30 px-2 py-1.5">
+            <div key={d.axis} className="flex items-center gap-2 rounded-lg bg-orange-100 px-2 py-1.5">
               <TrendIcon trend={d.trend} />
               <div className="min-w-0 flex-1">
-                <p className="text-[9px] text-slate-500 truncate">{d.axis}</p>
-                <p className="text-[10px] font-mono font-bold text-slate-300">{d.score.toFixed(0)}</p>
+                <p className="text-[9px] text-stone-500 truncate">{d.axis}</p>
+                <p className="text-[10px] font-mono font-bold text-stone-700">{d.score.toFixed(0)}</p>
               </div>
-              <span className="text-[8px] text-slate-600">{d.label}</span>
+              <span className="text-[8px] text-stone-400">{d.label}</span>
             </div>
           ))}
         </div>
@@ -364,10 +364,10 @@ export function RiskAnalysisDashboard({ detectionId, context }: Props) {
 
       {/* ── Anomaly Timeline ───────────────────────────────────── */}
       {data.timeline.length > 0 && (
-        <div className="rounded-xl border border-slate-700/40 bg-[#111e36]/60 p-4">
+        <div className="rounded-xl border border-orange-200 bg-white/60 p-4">
           <div className="flex items-center gap-1.5 mb-3">
-            <Clock size={12} className="text-slate-500" />
-            <h4 className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <Clock size={12} className="text-stone-500" />
+            <h4 className="text-[10px] font-bold uppercase tracking-wider text-stone-500">
               Anomaly Timeline
             </h4>
           </div>
@@ -381,11 +381,11 @@ export function RiskAnalysisDashboard({ detectionId, context }: Props) {
                     <stop offset="95%" stopColor={riskColor} stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid stroke="#1e293b" strokeDasharray="3 3" />
-                <XAxis dataKey="label" tick={{ fill: "#64748b", fontSize: 8 }} tickLine={false} axisLine={false} />
+                <CartesianGrid stroke="#FFF8F0" strokeDasharray="3 3" />
+                <XAxis dataKey="label" tick={{ fill: "#8b7355", fontSize: 8 }} tickLine={false} axisLine={false} />
                 <YAxis domain={[0, 100]} tick={{ fill: "#475569", fontSize: 8 }} tickLine={false} axisLine={false} width={25} />
                 <Tooltip
-                  contentStyle={{ background: "#0d1b2e", border: "1px solid #334155", borderRadius: 8, fontSize: 10, color: "#e2e8f0" }}
+                  contentStyle={{ background: "#FFEBD8", border: "1px solid #E8D5C4", borderRadius: 8, fontSize: 10, color: "#e2e8f0" }}
                 />
                 <Area
                   type="monotone"
@@ -393,7 +393,7 @@ export function RiskAnalysisDashboard({ detectionId, context }: Props) {
                   stroke={riskColor}
                   fill="url(#riskGrad)"
                   strokeWidth={2}
-                  dot={{ r: 3, fill: riskColor, stroke: "#0d1b2e", strokeWidth: 2 }}
+                  dot={{ r: 3, fill: riskColor, stroke: "#FFEBD8", strokeWidth: 2 }}
                 />
               </AreaChart>
             </ResponsiveContainer>
@@ -408,25 +408,25 @@ export function RiskAnalysisDashboard({ detectionId, context }: Props) {
                     <span className={clsx(
                       "h-2 w-2 rounded-full",
                       evt.severity === "critical" ? "bg-rose-500" :
-                      evt.severity === "high" ? "bg-amber-500" : "bg-slate-500",
+                      evt.severity === "high" ? "bg-amber-500" : "bg-stone-300",
                       isPredict && "ring-2 ring-amber-400/30",
                     )} />
                     {i < data.timeline.length - 1 && (
-                      <div className={clsx("w-px h-6", isPredict ? "border-l border-dashed border-slate-700" : "bg-slate-700/50")} />
+                      <div className={clsx("w-px h-6", isPredict ? "border-l border-dashed border-orange-200" : "bg-orange-500")} />
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-semibold text-slate-200">{evt.title}</span>
+                      <span className="text-[10px] font-semibold text-stone-800">{evt.title}</span>
                       {isPredict && (
-                        <span className="rounded bg-amber-950/60 border border-amber-800/30 px-1 py-0 text-[8px] font-bold text-amber-400">
+                        <span className="rounded bg-amber-100/60 border border-amber-800/30 px-1 py-0 text-[8px] font-bold text-amber-600">
                           PREDICTED
                         </span>
                       )}
                     </div>
-                    <p className="text-[10px] text-slate-400">{evt.description}</p>
+                    <p className="text-[10px] text-stone-400">{evt.description}</p>
                     {evt.timestamp && (
-                      <p className="text-[8px] text-slate-600 mt-0.5">{evt.timestamp}</p>
+                      <p className="text-[8px] text-stone-400 mt-0.5">{evt.timestamp}</p>
                     )}
                   </div>
                 </div>
@@ -438,7 +438,7 @@ export function RiskAnalysisDashboard({ detectionId, context }: Props) {
 
       {/* ── Alerts ─────────────────────────────────────────── */}
       {data.alerts && data.alerts.length > 0 && (
-        <div className="rounded-xl border border-slate-700/40 bg-[#111e36]/60 p-4">
+        <div className="rounded-xl border border-orange-200 bg-white/60 p-4">
           <div className="flex items-center gap-1.5 mb-3">
             <Bell size={12} className="text-rose-400" />
             <h4 className="text-[10px] font-bold uppercase tracking-wider text-rose-400/80">
@@ -448,26 +448,26 @@ export function RiskAnalysisDashboard({ detectionId, context }: Props) {
           <div className="space-y-2">
             {data.alerts.map((alert: AlertItem) => {
               const priorityColor = alert.priority === "CRITICAL" ? "border-rose-800/50 bg-rose-950/30" :
-                alert.priority === "URGENT" ? "border-amber-800/50 bg-amber-950/30" :
+                alert.priority === "URGENT" ? "border-amber-800/50 bg-amber-100/30" :
                 alert.priority === "WARNING" ? "border-yellow-800/50 bg-yellow-950/30" :
-                "border-slate-700/50 bg-slate-800/30";
+                "border-orange-200 bg-orange-100";
               const dotColor = alert.priority === "CRITICAL" ? "bg-rose-500" :
                 alert.priority === "URGENT" ? "bg-amber-500" :
-                alert.priority === "WARNING" ? "bg-yellow-500" : "bg-slate-500";
+                alert.priority === "WARNING" ? "bg-yellow-500" : "bg-stone-300";
               return (
                 <div key={alert.alert_id} className={clsx("rounded-lg border p-2.5", priorityColor)}>
                   <div className="flex items-center gap-2 mb-1">
                     <span className={clsx("h-2 w-2 rounded-full flex-shrink-0", dotColor)} />
-                    <span className="text-[10px] font-bold text-slate-200 flex-1">{alert.title}</span>
-                    <span className="text-[8px] font-bold uppercase tracking-wider text-slate-500">{alert.priority}</span>
+                    <span className="text-[10px] font-bold text-stone-800 flex-1">{alert.title}</span>
+                    <span className="text-[8px] font-bold uppercase tracking-wider text-stone-500">{alert.priority}</span>
                   </div>
-                  <p className="text-[10px] text-slate-400 ml-4">{alert.description}</p>
+                  <p className="text-[10px] text-stone-400 ml-4">{alert.description}</p>
                   <div className="flex items-center gap-3 mt-1.5 ml-4">
-                    <span className="text-[8px] text-slate-600">{alert.source_component}</span>
+                    <span className="text-[8px] text-stone-400">{alert.source_component}</span>
                     {alert.metric_value !== null && (
-                      <span className="text-[8px] text-slate-600">
-                        Value: <span className="font-mono text-slate-400">{typeof alert.metric_value === 'number' ? alert.metric_value.toFixed(1) : alert.metric_value}</span>
-                        {alert.threshold !== null && <> / Threshold: <span className="font-mono text-slate-400">{alert.threshold}</span></>}
+                      <span className="text-[8px] text-stone-400">
+                        Value: <span className="font-mono text-stone-400">{typeof alert.metric_value === 'number' ? alert.metric_value.toFixed(1) : alert.metric_value}</span>
+                        {alert.threshold !== null && <> / Threshold: <span className="font-mono text-stone-400">{alert.threshold}</span></>}
                       </span>
                     )}
                   </div>
@@ -480,7 +480,7 @@ export function RiskAnalysisDashboard({ detectionId, context }: Props) {
 
       {/* ── What If Ignored — Consequence Chains ───────────────── */}
       {data.ignored_consequences && data.ignored_consequences.length > 0 && (
-        <div className="rounded-xl border border-rose-900/30 bg-[#111e36]/60 p-4">
+        <div className="rounded-xl border border-rose-900/30 bg-white/60 p-4">
           <div className="flex items-center gap-1.5 mb-3">
             <Zap size={12} className="text-rose-500" />
             <h4 className="text-[10px] font-bold uppercase tracking-wider text-rose-400/80">
@@ -489,14 +489,14 @@ export function RiskAnalysisDashboard({ detectionId, context }: Props) {
           </div>
           <div className="space-y-4">
             {data.ignored_consequences.map((ic: IgnoredAlertConsequence) => (
-              <div key={ic.alert_id} className="rounded-lg border border-slate-700/30 bg-slate-900/40 p-3">
+              <div key={ic.alert_id} className="rounded-lg border border-orange-200 bg-orange-100 p-3">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-[10px] font-bold text-slate-200">{ic.alert_title}</span>
+                  <span className="text-[10px] font-bold text-stone-800">{ic.alert_title}</span>
                   <span className={clsx(
                     "rounded px-1.5 py-0.5 text-[8px] font-bold",
                     ic.cascading_failure_risk > 0.7 ? "bg-rose-950 text-rose-400" :
-                    ic.cascading_failure_risk > 0.4 ? "bg-amber-950 text-amber-400" :
-                    "bg-slate-800 text-slate-400",
+                    ic.cascading_failure_risk > 0.4 ? "bg-amber-100 text-amber-600" :
+                    "bg-orange-50 text-stone-400",
                   )}>
                     Cascade Risk: {(ic.cascading_failure_risk * 100).toFixed(0)}%
                   </span>
@@ -506,24 +506,24 @@ export function RiskAnalysisDashboard({ detectionId, context }: Props) {
                   {ic.consequence_chain.map((step, idx) => {
                     const stepColor = step.severity === "catastrophic" ? "bg-rose-500" :
                       step.severity === "severe" ? "bg-amber-500" :
-                      step.severity === "moderate" ? "bg-yellow-500" : "bg-slate-500";
+                      step.severity === "moderate" ? "bg-yellow-500" : "bg-stone-300";
                     return (
                       <div key={idx} className="flex items-start gap-2">
                         <div className="flex flex-col items-center flex-shrink-0 mt-0.5">
                           <span className={clsx("h-2 w-2 rounded-full", stepColor)} />
                           {idx < ic.consequence_chain.length - 1 && (
-                            <div className="w-px h-7 bg-slate-700/50" />
+                            <div className="w-px h-7 bg-orange-500" />
                           )}
                         </div>
                         <div className="min-w-0 flex-1 pb-2">
                           <div className="flex items-center gap-1.5">
-                            <span className="text-[9px] font-mono text-slate-500">{step.timeframe}</span>
-                            <span className="text-[10px] font-semibold text-slate-200">{step.event}</span>
+                            <span className="text-[9px] font-mono text-stone-500">{step.timeframe}</span>
+                            <span className="text-[10px] font-semibold text-stone-800">{step.event}</span>
                           </div>
-                          <p className="text-[9px] text-slate-400">{step.description}</p>
+                          <p className="text-[9px] text-stone-400">{step.description}</p>
                           <div className="flex gap-2 mt-0.5">
-                            <span className="text-[8px] text-slate-600">Probability: {(step.probability * 100).toFixed(0)}%</span>
-                            <span className="text-[8px] text-slate-600">{step.severity}</span>
+                            <span className="text-[8px] text-stone-400">Probability: {(step.probability * 100).toFixed(0)}%</span>
+                            <span className="text-[8px] text-stone-400">{step.severity}</span>
                           </div>
                         </div>
                       </div>
@@ -532,7 +532,7 @@ export function RiskAnalysisDashboard({ detectionId, context }: Props) {
                 </div>
                 <div className="mt-2 rounded bg-rose-950/40 border border-rose-800/20 px-2 py-1.5">
                   <p className="text-[9px] text-rose-300 font-semibold">Terminal State: {ic.terminal_state}</p>
-                  <p className="text-[8px] text-slate-500 mt-0.5">Total propagation: {ic.total_propagation_time}</p>
+                  <p className="text-[8px] text-stone-500 mt-0.5">Total propagation: {ic.total_propagation_time}</p>
                 </div>
               </div>
             ))}
@@ -544,8 +544,8 @@ export function RiskAnalysisDashboard({ detectionId, context }: Props) {
       {data.scenarios.length > 0 && (
         <div>
           <div className="flex items-center gap-1.5 mb-3">
-            <Activity size={12} className="text-slate-500" />
-            <h4 className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <Activity size={12} className="text-stone-500" />
+            <h4 className="text-[10px] font-bold uppercase tracking-wider text-stone-500">
               Scenario Projections
             </h4>
           </div>
@@ -559,24 +559,24 @@ export function RiskAnalysisDashboard({ detectionId, context }: Props) {
 
       {/* ── Anomaly Severity Distribution Bar Chart ────────────── */}
       {sevDistData.length > 0 && (
-        <div className="rounded-xl border border-slate-700/40 bg-[#111e36]/60 p-4">
+        <div className="rounded-xl border border-orange-200 bg-white/60 p-4">
           <div className="flex items-center gap-1.5 mb-3">
-            <BarChart3 size={12} className="text-slate-500" />
-            <h4 className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <BarChart3 size={12} className="text-stone-500" />
+            <h4 className="text-[10px] font-bold uppercase tracking-wider text-stone-500">
               Anomaly Severity Distribution
             </h4>
           </div>
           <ResponsiveContainer width="100%" height={120}>
             <BarChart data={sevDistData}>
-              <CartesianGrid stroke="#1e293b" strokeDasharray="3 3" />
-              <XAxis dataKey="severity" tick={{ fill: "#94a3b8", fontSize: 9 }} tickLine={false} axisLine={false} />
+              <CartesianGrid stroke="#FFF8F0" strokeDasharray="3 3" />
+              <XAxis dataKey="severity" tick={{ fill: "#8B7355", fontSize: 9 }} tickLine={false} axisLine={false} />
               <YAxis tick={{ fill: "#475569", fontSize: 8 }} tickLine={false} axisLine={false} width={25} allowDecimals={false} />
               <Tooltip
-                contentStyle={{ background: "#0d1b2e", border: "1px solid #334155", borderRadius: 8, fontSize: 10, color: "#e2e8f0" }}
+                contentStyle={{ background: "#FFEBD8", border: "1px solid #E8D5C4", borderRadius: 8, fontSize: 10, color: "#e2e8f0" }}
               />
               <Bar dataKey="count" radius={[4, 4, 0, 0]}>
                 {sevDistData.map((entry, i) => (
-                  <Cell key={i} fill={SEVERITY_BAR[entry.severity] || "#64748b"} />
+                  <Cell key={i} fill={SEVERITY_BAR[entry.severity] || "#8b7355"} />
                 ))}
               </Bar>
             </BarChart>
@@ -586,10 +586,10 @@ export function RiskAnalysisDashboard({ detectionId, context }: Props) {
 
       {/* ── Component Health ───────────────────────────────────── */}
       {data.component_health.length > 0 && (
-        <div className="rounded-xl border border-slate-700/40 bg-[#111e36]/60 p-4">
+        <div className="rounded-xl border border-orange-200 bg-white/60 p-4">
           <div className="flex items-center gap-1.5 mb-3">
-            <Layers size={12} className="text-slate-500" />
-            <h4 className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <Layers size={12} className="text-stone-500" />
+            <h4 className="text-[10px] font-bold uppercase tracking-wider text-stone-500">
               Component Health
             </h4>
           </div>

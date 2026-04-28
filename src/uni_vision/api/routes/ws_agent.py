@@ -78,7 +78,6 @@ async def websocket_agent(websocket: WebSocket) -> None:
                 continue
 
             session_id = payload.get("session_id")
-            msg_type = payload.get("type", "chat")
 
             # Get coordinator from app state
             coordinator = getattr(websocket.app.state, "agent_coordinator", None)
@@ -93,24 +92,12 @@ async def websocket_agent(websocket: WebSocket) -> None:
                 )
                 continue
 
-            if msg_type == "design_workflow":
-                # Autonomous workflow design mode
-                model_router = getattr(websocket.app.state, "model_router", None)
-                await _stream_workflow_design(
-                    websocket,
-                    coordinator,
-                    message,
-                    language=payload.get("language", "auto"),
-                    session_id=session_id,
-                    model_router=model_router,
-                )
-            else:
-                await _stream_agent_response(
-                    websocket,
-                    coordinator,
-                    message,
-                    session_id,
-                )
+            await _stream_agent_response(
+                websocket,
+                coordinator,
+                message,
+                session_id,
+            )
 
     except WebSocketDisconnect:
         pass
@@ -222,108 +209,6 @@ async def _stream_agent_response(
                 {
                     "type": "error",
                     "content": response.error,
-                }
-            )
-        )
-
-
-# ── Autonomous workflow design streaming ──────────────────────────
-
-
-async def _stream_workflow_design(
-    ws: WebSocket,
-    coordinator: Any,
-    description: str,
-    *,
-    language: str = "auto",
-    session_id: str | None = None,
-    model_router: Any = None,
-) -> None:
-    """Run the autonomous workflow designer and stream phase progress.
-
-    Protocol — Server → Client (JSON, one per event)::
-
-        {"type": "workflow_lock",  "locked": true}
-        {"type": "workflow_phase", "phase": "detecting_language", "message": "..."}
-        {"type": "workflow_phase", "phase": "translating",        "message": "..."}
-        {"type": "workflow_phase", "phase": "designing",          "message": "..."}
-        {"type": "workflow_phase", "phase": "validating",         "message": "..."}
-        {"type": "workflow_phase", "phase": "building",           "message": "..."}
-        {"type": "workflow_phase", "phase": "complete",           "message": "..."}
-        {"type": "workflow_complete", "success": true, "graph": {...}, ...}
-        {"type": "workflow_lock",  "locked": false}
-    """
-    t0 = time.perf_counter()
-
-    # Signal UI to enter lock mode
-    await ws.send_text(
-        json.dumps(
-            {
-                "type": "workflow_lock",
-                "locked": True,
-            }
-        )
-    )
-
-    async def _progress(phase: str, message: str) -> None:
-        """Callback invoked by WorkflowDesigner for each phase."""
-        await ws.send_text(
-            json.dumps(
-                {
-                    "type": "workflow_phase",
-                    "phase": phase,
-                    "message": message,
-                }
-            )
-        )
-
-    try:
-        result = await coordinator.design_workflow(
-            description=description,
-            language=language,
-            session_id=session_id,
-            progress_fn=_progress,
-            model_router=model_router,
-        )
-
-        elapsed = (time.perf_counter() - t0) * 1000
-
-        await ws.send_text(
-            json.dumps(
-                {
-                    "type": "workflow_complete",
-                    "success": result.get("success", False),
-                    "graph": result.get("graph"),
-                    "phases": result.get("phases", []),
-                    "detected_language": result.get("detected_language"),
-                    "english_input": result.get("english_input"),
-                    "original_input": result.get("original_input"),
-                    "error": result.get("error"),
-                    "total_elapsed_ms": round(elapsed, 1),
-                    "session_id": session_id,
-                }
-            )
-        )
-
-    except Exception as exc:
-        logger.error("workflow_design_ws_error: %s", exc, exc_info=True)
-        await ws.send_text(
-            json.dumps(
-                {
-                    "type": "workflow_complete",
-                    "success": False,
-                    "error": str(exc),
-                }
-            )
-        )
-
-    finally:
-        # Always release lock mode
-        await ws.send_text(
-            json.dumps(
-                {
-                    "type": "workflow_lock",
-                    "locked": False,
                 }
             )
         )

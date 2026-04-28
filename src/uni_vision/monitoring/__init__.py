@@ -13,7 +13,6 @@ Public API::
         # VRAM budget
         compute_budget,
         validate_budget,
-        max_context_for_budget,
         # Live VRAM monitor
         VRAMMonitor,
     )
@@ -33,7 +32,6 @@ from uni_vision.monitoring.profiler import (
 from uni_vision.monitoring.vram_budget import (
     VRAMBudgetReport,
     compute_budget,
-    max_context_for_budget,
     validate_budget,
 )
 from uni_vision.monitoring.vram_monitor import VRAMMonitor
@@ -50,7 +48,6 @@ __all__ = [
     # budget
     "compute_budget",
     "get_profile_history",
-    "max_context_for_budget",
     # profiler
     "profile_stage",
     "set_profiling_enabled",

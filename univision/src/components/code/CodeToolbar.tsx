@@ -24,14 +24,14 @@ export function CodeToolbar() {
       <button
         onClick={handleCopy}
         disabled={!code}
-        className="rounded-md border border-slate-700/50 bg-[#111e36] px-3 py-1.5 text-xs font-semibold text-slate-300 hover:bg-[#152640] transition-all focus:ring-2 focus:ring-slate-500/10 outline-none disabled:opacity-40 disabled:cursor-not-allowed"
+        className="rounded-md border border-orange-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 hover:bg-orange-50 hover:border-orange-400 transition-all focus:ring-2 focus:ring-orange-400/30 outline-none disabled:opacity-40 disabled:cursor-not-allowed"
       >
         Copy
       </button>
       <button
         onClick={handleDownload}
         disabled={!code}
-        className="rounded-md border border-slate-700/50 bg-[#111e36] px-3 py-1.5 text-xs font-semibold text-slate-300 hover:bg-[#152640] transition-all focus:ring-2 focus:ring-slate-500/10 outline-none disabled:opacity-40 disabled:cursor-not-allowed"
+        className="rounded-md border border-orange-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 hover:bg-orange-50 hover:border-orange-400 transition-all focus:ring-2 focus:ring-orange-400/30 outline-none disabled:opacity-40 disabled:cursor-not-allowed"
       >
         Download
       </button>

@@ -60,28 +60,6 @@ class TestExceptionHierarchy:
         assert "region_A" in str(exc)
         assert "5500.0" in str(exc)
 
-    def test_ollama_errors(self):
-        from uni_vision.common.exceptions import (
-            OllamaCircuitOpen,
-            OllamaError,
-            OllamaTimeoutError,
-            UniVisionError,
-        )
-
-        assert issubclass(OllamaError, UniVisionError)
-        assert issubclass(OllamaTimeoutError, OllamaError)
-        assert issubclass(OllamaCircuitOpen, OllamaError)
-
-    def test_llm_errors(self):
-        from uni_vision.common.exceptions import (
-            LLMParseError,
-            LLMRepetitionError,
-            UniVisionError,
-        )
-
-        assert issubclass(LLMParseError, UniVisionError)
-        assert issubclass(LLMRepetitionError, UniVisionError)
-
     def test_storage_errors(self):
         from uni_vision.common.exceptions import (
             DatabaseConnectionError,
@@ -100,9 +78,7 @@ class TestExceptionHierarchy:
         """Every pipeline exception should be catchable as UniVisionError."""
         from uni_vision.common.exceptions import (
             DatabaseWriteError,
-            LLMParseError,
             NoPlateDetected,
-            OllamaTimeoutError,
             StreamReconnectExhausted,
             UniVisionError,
             VRAMBudgetExceeded,
@@ -111,8 +87,6 @@ class TestExceptionHierarchy:
         simple_exceptions = [
             StreamReconnectExhausted,
             NoPlateDetected,
-            OllamaTimeoutError,
-            LLMParseError,
             DatabaseWriteError,
         ]
         for exc_cls in simple_exceptions:

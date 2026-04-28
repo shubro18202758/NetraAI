@@ -81,14 +81,14 @@ logs: ## Tail application logs
 logs-all: ## Tail all service logs
 	docker compose logs -f
 
-# ── Ollama Model Management ──────────────────────────────────────
-.PHONY: ollama-init
-ollama-init: ## Pull Gemma 4 E2B base model and create OCR + Adjudicator variants
-	./scripts/init-ollama.sh
+# ── UniMind Swarm (local Ollama / Qwen 3.5) ─────────────────────
+.PHONY: swarm-status
+swarm-status: ## Show UniMind Swarm key-pool status
+	curl -s http://localhost:8000/api/swarm/pool | python -m json.tool
 
-.PHONY: ollama-status
-ollama-status: ## Show loaded Ollama models
-	curl -s http://localhost:11434/api/tags | python -m json.tool
+.PHONY: swarm-smoke
+swarm-smoke: ## Run the live swarm smoke test (single + consensus + SSE)
+	$(PYTHON) scripts/smoke_swarm.py
 
 # ── API ───────────────────────────────────────────────────────────
 .PHONY: serve

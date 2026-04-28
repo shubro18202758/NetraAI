@@ -19,7 +19,7 @@ function GradientEdgeInner({
 }: EdgeProps) {
   const [edgePath] = getBezierPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition });
 
-  const strokeColor = (style?.stroke as string) ?? "#64748b";
+  const strokeColor = (style?.stroke as string) ?? "#8b7355";
 
   const execState = useGraphStore((s) => s.executionStates[source ?? ""] ?? "idle");
   const isActive = execState === "running" || execState === "success";

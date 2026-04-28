@@ -46,20 +46,20 @@ function DkStatCard({
   accent?: string;
 }) {
   return (
-    <div className="flex items-center gap-2.5 rounded-lg border border-slate-700/40 bg-[#111e36] p-2.5">
+    <div className="flex items-center gap-2.5 rounded-lg border border-orange-200 bg-white p-2.5">
       <div
         className={clsx(
           "flex h-8 w-8 items-center justify-center rounded-md shrink-0",
-          accent || "bg-slate-800/60",
+          accent || "bg-orange-100",
         )}
       >
         <Icon size={14} className="text-white" />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-[9px] font-semibold uppercase tracking-wider text-slate-500">
+        <p className="text-[9px] font-semibold uppercase tracking-wider text-stone-500">
           {label}
         </p>
-        <p className="text-base font-bold text-slate-100 leading-tight tabular-nums">
+        <p className="text-base font-bold text-stone-900 leading-tight tabular-nums">
           {value}
         </p>
       </div>
@@ -81,7 +81,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-slate-700/40 bg-[#111e36] p-3">
+    <div className="rounded-xl border border-orange-200 bg-white p-3">
       <div className="flex items-center gap-2 mb-2.5">
         <div
           className="flex h-5 w-5 items-center justify-center rounded"
@@ -89,7 +89,7 @@ function Section({
         >
           <Icon size={11} style={{ color }} />
         </div>
-        <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-slate-400">
+        <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-stone-400">
           {title}
         </span>
       </div>
@@ -103,8 +103,8 @@ function Section({
 function InfoRow({ label, value }: { label: string; value: string | number }) {
   return (
     <div className="flex items-center justify-between text-[10px]">
-      <span className="text-slate-500">{label}</span>
-      <span className="font-bold text-slate-300 tabular-nums">{value}</span>
+      <span className="text-stone-500">{label}</span>
+      <span className="font-bold text-stone-700 tabular-nums">{value}</span>
     </div>
   );
 }
@@ -113,12 +113,12 @@ function InfoRow({ label, value }: { label: string; value: string | number }) {
 
 function SkeletonCard() {
   return (
-    <div className="animate-pulse rounded-lg border border-slate-700/30 bg-[#111e36] p-2.5">
+    <div className="animate-pulse rounded-lg border border-orange-200 bg-white p-2.5">
       <div className="flex items-center gap-2.5">
-        <div className="h-8 w-8 rounded-md bg-slate-700/40" />
+        <div className="h-8 w-8 rounded-md bg-orange-100" />
         <div className="flex-1 space-y-1.5">
-          <div className="h-2 w-12 rounded bg-slate-700/40" />
-          <div className="h-4 w-16 rounded bg-slate-700/40" />
+          <div className="h-2 w-12 rounded bg-orange-100" />
+          <div className="h-4 w-16 rounded bg-orange-100" />
         </div>
       </div>
     </div>
@@ -134,11 +134,11 @@ function HealthPill({ status }: { status: string }) {
       className={clsx(
         "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[8px] font-bold uppercase tracking-wider",
         isOk
-          ? "bg-emerald-900/40 text-emerald-400 border border-emerald-600/30"
-          : "bg-amber-900/40 text-amber-400 border border-amber-600/30",
+          ? "bg-amber-100/40 text-amber-600 border border-amber-600/30"
+          : "bg-amber-100/40 text-amber-600 border border-amber-600/30",
       )}
     >
-      <span className={clsx("h-1.5 w-1.5 rounded-full", isOk ? "bg-emerald-400" : "bg-amber-400")} />
+      <span className={clsx("h-1.5 w-1.5 rounded-full", isOk ? "bg-amber-400" : "bg-amber-400")} />
       {isOk ? "Healthy" : status}
     </span>
   );
@@ -220,7 +220,7 @@ export function DatabricksInsights() {
 
   if (!overview && !loading && error) {
     return (
-      <div className="flex h-full items-center justify-center text-sm text-slate-500">
+      <div className="flex h-full items-center justify-center text-sm text-stone-500">
         Databricks integration not available
       </div>
     );
@@ -231,19 +231,19 @@ export function DatabricksInsights() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Sparkles size={14} className="text-orange-400" />
-          <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">
+          <Sparkles size={14} className="text-orange-600" />
+          <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-orange-600">
             Databricks Insights
           </span>
         </div>
         <button
           onClick={refresh}
-          className="rounded p-1 hover:bg-slate-800"
+          className="rounded p-1 hover:bg-orange-50"
           title="Refresh"
         >
           <RefreshCw
             size={12}
-            className={clsx("text-slate-400", loading && "animate-spin")}
+            className={clsx("text-stone-400", loading && "animate-spin")}
           />
         </button>
       </div>
@@ -256,9 +256,9 @@ export function DatabricksInsights() {
 
       {/* Health Status Bar */}
       {healthData && (
-        <div className="flex items-center gap-2 rounded-lg border border-slate-700/30 bg-[#0c1a2d] px-3 py-1.5">
-          <Activity size={11} className="text-slate-400" />
-          <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500">System</span>
+        <div className="flex items-center gap-2 rounded-lg border border-orange-200 bg-white px-3 py-1.5">
+          <Activity size={11} className="text-stone-400" />
+          <span className="text-[9px] font-bold uppercase tracking-wider text-stone-500">System</span>
           <HealthPill status={String(healthData.overall ?? "unknown")} />
           <div className="ml-auto flex gap-2">
             {(["delta", "mlflow", "spark", "vector"] as const).map((svc) => {
@@ -269,7 +269,7 @@ export function DatabricksInsights() {
                   key={svc}
                   className={clsx(
                     "text-[8px] font-bold uppercase",
-                    ok ? "text-emerald-500/70" : "text-rose-400/70",
+                    ok ? "text-amber-500/70" : "text-rose-400/70",
                   )}
                 >
                   {svc}
@@ -293,13 +293,13 @@ export function DatabricksInsights() {
           value={fmt(
             (deltaStats as Record<string, Record<string, unknown>>)?.detections?.num_rows ?? 0,
           )}
-          accent="bg-emerald-800/40"
+          accent="bg-amber-800/40"
         />
         <DkStatCard
           icon={FlaskConical}
           label="MLflow Runs"
           value={fmt((mlflowSummary as Record<string, unknown>)?.total_runs ?? 0)}
-          accent="bg-blue-800/40"
+          accent="bg-orange-800/40"
         />
         <DkStatCard
           icon={Cpu}
@@ -321,7 +321,7 @@ export function DatabricksInsights() {
       )}
 
       {/* Delta Lake Section */}
-      <Section icon={Layers} title="Delta Lake" color="#4ade80">
+      <Section icon={Layers} title="Delta Lake" color="#fbbf24">
         <div className="space-y-1.5">
           <InfoRow
             label="Version"
@@ -354,8 +354,8 @@ export function DatabricksInsights() {
         {deltaHistory.length > 0 && (
           <div className="mt-2.5">
             <div className="flex items-center gap-1.5 mb-1.5">
-              <Clock size={10} className="text-slate-500" />
-              <span className="text-[9px] font-bold uppercase tracking-wider text-slate-600">
+              <Clock size={10} className="text-stone-500" />
+              <span className="text-[9px] font-bold uppercase tracking-wider text-stone-400">
                 Version History
               </span>
             </div>
@@ -363,10 +363,10 @@ export function DatabricksInsights() {
               {deltaHistory.slice(0, 5).map((v, i) => (
                 <div
                   key={i}
-                  className="flex items-center gap-2 text-[9px] text-slate-500"
+                  className="flex items-center gap-2 text-[9px] text-stone-500"
                 >
-                  <GitBranch size={9} className="shrink-0 text-emerald-500/60" />
-                  <span className="font-mono text-slate-400">v{fmt(v.version)}</span>
+                  <GitBranch size={9} className="shrink-0 text-amber-500/60" />
+                  <span className="font-mono text-stone-400">v{fmt(v.version)}</span>
                   <span className="truncate">{fmt(v.timestamp)}</span>
                 </div>
               ))}
@@ -376,7 +376,7 @@ export function DatabricksInsights() {
       </Section>
 
       {/* MLflow Section */}
-      <Section icon={FlaskConical} title="MLflow Tracking" color="#60a5fa">
+      <Section icon={FlaskConical} title="MLflow Tracking" color="#f59e42">
         <div className="space-y-1.5">
           <InfoRow
             label="Experiment"
@@ -432,7 +432,7 @@ export function DatabricksInsights() {
       </Section>
 
       {/* FAISS Vector Search Section */}
-      <Section icon={Search} title="Vector Search (FAISS)" color="#c084fc">
+      <Section icon={Search} title="Vector Search (FAISS)" color="#f5a050">
         <div className="space-y-1.5 mb-3">
           <InfoRow
             label="Total Vectors"
@@ -456,12 +456,12 @@ export function DatabricksInsights() {
             onChange={(e) => setSearchQuery(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleSearch()}
             placeholder="Search detections..."
-            className="flex-1 rounded-md border border-slate-700/50 bg-[#0a1628] px-2.5 py-1.5 text-[11px] text-slate-200 placeholder-slate-600 outline-none focus:border-purple-500/50"
+            className="flex-1 rounded-md border border-orange-200 bg-orange-50 px-2.5 py-1.5 text-[11px] text-stone-800 placeholder-stone-600 outline-none focus:border-orange-500/50"
           />
           <button
             onClick={handleSearch}
             disabled={searching}
-            className="rounded-md bg-purple-600/30 border border-purple-500/30 px-2.5 py-1.5 text-[10px] font-medium text-purple-300 hover:bg-purple-600/40 disabled:opacity-50"
+            className="rounded-md bg-purple-600/30 border border-orange-500/30 px-2.5 py-1.5 text-[10px] font-medium text-purple-300 hover:bg-purple-600/40 disabled:opacity-50"
           >
             {searching ? (
               <RefreshCw size={11} className="animate-spin" />
@@ -477,28 +477,28 @@ export function DatabricksInsights() {
             {searchResults.map((r, i) => (
               <div
                 key={i}
-                className="flex items-center justify-between rounded-md bg-[#0a1628] px-2 py-1.5 text-[9px]"
+                className="flex items-center justify-between rounded-md bg-orange-50 px-2 py-1.5 text-[9px]"
               >
                 <div className="flex items-center gap-2">
-                  <span className="font-mono font-bold text-slate-200">
+                  <span className="font-mono font-bold text-stone-800">
                     {r.detection_text}
                   </span>
-                  <span className="text-slate-500">{r.camera_id}</span>
+                  <span className="text-stone-500">{r.camera_id}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <span
                     className={clsx(
                       "font-bold tabular-nums",
                       r.similarity >= 0.9
-                        ? "text-emerald-400"
+                        ? "text-amber-600"
                         : r.similarity >= 0.75
-                          ? "text-amber-400"
-                          : "text-slate-400",
+                          ? "text-amber-600"
+                          : "text-stone-400",
                     )}
                   >
                     {(r.similarity * 100).toFixed(1)}%
                   </span>
-                  <span className="text-slate-600">{r.engine}</span>
+                  <span className="text-stone-400">{r.engine}</span>
                 </div>
               </div>
             ))}
@@ -510,15 +510,15 @@ export function DatabricksInsights() {
       {anomalies.length > 0 && (
         <Section icon={ShieldAlert} title="Anomaly Detection" color="#f87171">
           <div className="space-y-1">
-            <div className="text-[9px] text-slate-500 mb-1">
+            <div className="text-[9px] text-stone-500 mb-1">
               Z-score flagged detections ({anomalies.length} detected)
             </div>
             {anomalies.slice(0, 6).map((a, i) => (
               <div
                 key={i}
-                className="flex items-center justify-between rounded-md bg-[#0a1628] px-2 py-1.5 text-[9px]"
+                className="flex items-center justify-between rounded-md bg-orange-50 px-2 py-1.5 text-[9px]"
               >
-                <span className="font-mono font-bold text-slate-200">
+                <span className="font-mono font-bold text-stone-800">
                   {String(a.detection_text ?? "—")}
                 </span>
                 <div className="flex items-center gap-2">
@@ -527,12 +527,12 @@ export function DatabricksInsights() {
                       "rounded px-1.5 py-0.5 text-[8px] font-bold uppercase",
                       a.anomaly_type === "low_confidence"
                         ? "bg-rose-900/40 text-rose-400"
-                        : "bg-amber-900/40 text-amber-400",
+                        : "bg-amber-100/40 text-amber-600",
                     )}
                   >
                     {String(a.anomaly_type ?? "unknown")}
                   </span>
-                  <span className="text-slate-500 tabular-nums">
+                  <span className="text-stone-500 tabular-nums">
                     z={typeof a.z_score === "number" ? a.z_score.toFixed(2) : "—"}
                   </span>
                 </div>
@@ -544,7 +544,7 @@ export function DatabricksInsights() {
 
       {/* Cluster Analysis Section */}
       {clusterData && Array.isArray((clusterData as Record<string, unknown>).clusters) && (
-        <Section icon={Radar} title="Detection Clusters (K-Means)" color="#38bdf8">
+        <Section icon={Radar} title="Detection Clusters (K-Means)" color="#f59e42">
           <div className="space-y-1.5">
             <InfoRow
               label="Clusters"
@@ -561,10 +561,10 @@ export function DatabricksInsights() {
               .map((c, i) => (
                 <div
                   key={i}
-                  className="rounded-md bg-[#0a1628] px-2 py-1.5 text-[9px]"
+                  className="rounded-md bg-orange-50 px-2 py-1.5 text-[9px]"
                 >
                   <div className="flex items-center justify-between mb-0.5">
-                    <span className="text-slate-400">
+                    <span className="text-stone-400">
                       Cluster #{String(c.cluster_id)} — {fmt(c.size)} vectors
                     </span>
                     <span className="text-sky-400 font-bold tabular-nums">
@@ -589,28 +589,28 @@ export function DatabricksInsights() {
       )}
 
       {/* Tech Stack Footer */}
-      <div className="rounded-xl border border-slate-700/30 bg-[#0c1a2d] p-3">
+      <div className="rounded-xl border border-orange-200 bg-white p-3">
         <div className="flex items-center gap-2 mb-1.5">
-          <BarChart3 size={11} className="text-slate-500" />
-          <span className="text-[9px] font-bold uppercase tracking-wider text-slate-600">
+          <BarChart3 size={11} className="text-stone-500" />
+          <span className="text-[9px] font-bold uppercase tracking-wider text-stone-400">
             Databricks Tech Stack
           </span>
         </div>
         <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[9px]">
           <div className="flex items-center justify-between">
-            <span className="text-slate-500">Storage</span>
-            <span className="text-emerald-400 font-bold">Delta Lake</span>
+            <span className="text-stone-500">Storage</span>
+            <span className="text-amber-600 font-bold">Delta Lake</span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-slate-500">Tracking</span>
-            <span className="text-blue-400 font-bold">MLflow</span>
+            <span className="text-stone-500">Tracking</span>
+            <span className="text-orange-600 font-bold">MLflow</span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-slate-500">Analytics</span>
-            <span className="text-amber-400 font-bold">PySpark</span>
+            <span className="text-stone-500">Analytics</span>
+            <span className="text-amber-600 font-bold">PySpark</span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-slate-500">Search</span>
+            <span className="text-stone-500">Search</span>
             <span className="text-purple-400 font-bold">FAISS</span>
           </div>
         </div>

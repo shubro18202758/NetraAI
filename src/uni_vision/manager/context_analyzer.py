@@ -1,23 +1,14 @@
 """Context Analyzer — determines what CV capabilities a frame requires.
 
-This module provides two analysis strategies:
+This module provides heuristic analysis:
 
-1. **Lightweight heuristic** (fast path):
-   Uses basic image stats (resolution, brightness, motion hint) and
-   camera metadata to infer the scene type without an LLM call.
-
-2. **LLM-assisted** (deep path):
-   Sends a low-res thumbnail to Gemma 4 E2B with the
-   CONTEXT_ANALYSIS_PROMPT to get a structured scene description
-   and required capabilities.
-
-The Manager Agent decides which strategy to use based on latency
-requirements and whether the scene type is ambiguous.
+Uses basic image stats (resolution, brightness, motion hint) and
+camera metadata to infer the scene type and required CV capabilities.
+No LLM is used — all scene classification is rule-based.
 """
 
 from __future__ import annotations
 
-import json
 from typing import Any
 
 import numpy as np
@@ -245,7 +236,7 @@ class ContextAnalyzer:
 
         return optional
 
-    # ── LLM-assisted analysis (OPEN-ENDED) ─────────────────────────
+    # ── LLM-assisted analysis — DISABLED (manual CV mode) ─────────
 
     async def _llm_analysis(
         self,
@@ -253,124 +244,12 @@ class ContextAnalyzer:
         camera_id: str | None,
         metadata: dict[str, Any],
     ) -> FrameContext | None:
-        """Use Gemma 4 E2B for OPEN-ENDED scene understanding.
+        """Placeholder — LLM analysis is disabled in pure-CV mode.
 
-        Unlike the heuristic path, this method does NOT constrain the
-        returned capabilities to the fixed ComponentCapability enum.
-        Gemma 4 reasons freely about what the frame needs, producing both
-        standard capabilities (mapped to the enum) and dynamic
-        capabilities (free-form strings for open internet discovery).
-        It also generates search queries that drive unbounded component
-        discovery from HuggingFace, PyPI, and GitHub.
+        Always returns None, causing the caller to fall back to
+        heuristic-based scene classification.
         """
-        from uni_vision.manager.prompts import OPEN_DISCOVERY_PROMPT
-
-        # Build a text description (we don't send raw pixels to text LLM)
-        h, w = frame.shape[:2]
-        brightness = float(np.mean(frame))
-
-        # Look up previous context from cache
-        prev = self._camera_scene_cache.get(camera_id or "", None)
-        previous_ctx = prev.value if prev else "none"
-
-        # Provide the known capabilities as HINTS (not a ceiling)
-        known_caps = ", ".join(c.value for c in ComponentCapability)
-
-        # Loaded components summary
-        loaded_str = metadata.get("loaded_components_summary", "none")
-
-        prompt = OPEN_DISCOVERY_PROMPT.format(
-            camera_id=camera_id or "unknown",
-            width=w,
-            height=h,
-            timestamp=metadata.get("timestamp_utc", "unknown"),
-            brightness=f"{brightness:.0f}",
-            previous_context=previous_ctx,
-            scene_hints=metadata.get("scene_hints", f"avg_brightness={brightness:.0f}/255"),
-            vram_available_mb=metadata.get("vram_available_mb", 1024),
-            loaded_components=loaded_str,
-            known_capabilities=known_caps,
-        )
-
-        try:
-            response = await self._llm.generate(prompt)
-            parsed = json.loads(response)
-
-            # Parse scene type — accept custom scene types from the LLM
-            scene_raw = parsed.get("scene_type", "unknown")
-            try:
-                scene = SceneType(scene_raw)
-            except ValueError:
-                # LLM returned a custom scene type — map to UNKNOWN but
-                # preserve the original label in metadata
-                scene = SceneType.UNKNOWN
-
-            # Separate capabilities into standard (enum) and dynamic (free-form)
-            standard_required: set[ComponentCapability] = set()
-            dynamic_required: set[str] = set()
-
-            for cap_entry in parsed.get("required_capabilities", []):
-                cap_name = cap_entry if isinstance(cap_entry, str) else cap_entry.get("name", "")
-                if not cap_name:
-                    continue
-                # Try to match against the known enum
-                matched = self._match_capability(cap_name)
-                if matched is not None:
-                    standard_required.add(matched)
-                else:
-                    dynamic_required.add(cap_name)
-
-            standard_optional: set[ComponentCapability] = set()
-            dynamic_optional: set[str] = set()
-
-            for cap_entry in parsed.get("optional_capabilities", []):
-                cap_name = cap_entry if isinstance(cap_entry, str) else cap_entry.get("name", "")
-                if not cap_name:
-                    continue
-                matched = self._match_capability(cap_name)
-                if matched is not None:
-                    standard_optional.add(matched)
-                else:
-                    dynamic_optional.add(cap_name)
-
-            # Parse LLM-generated discovery queries
-            discovery_queries: list[DiscoveryQuery] = []
-            for dq in parsed.get("discovery_queries", []):
-                discovery_queries.append(
-                    DiscoveryQuery(
-                        query=dq.get("query", ""),
-                        source=dq.get("source", "all"),
-                        capability_hint=dq.get("capability_hint", ""),
-                        context_rationale=dq.get("context_rationale", ""),
-                        priority=dq.get("priority", 0),
-                    )
-                )
-
-            priority = TaskPriority(parsed.get("priority", "normal"))
-
-            # Ensure at least object detection if nothing was identified
-            if not standard_required and not dynamic_required:
-                standard_required.add(ComponentCapability.OBJECT_DETECTION)
-
-            return FrameContext(
-                scene_type=scene,
-                required_capabilities=frozenset(standard_required),
-                optional_capabilities=frozenset(standard_optional),
-                dynamic_required=frozenset(dynamic_required),
-                dynamic_optional=frozenset(dynamic_optional),
-                discovery_queries=discovery_queries,
-                priority=priority,
-                camera_id=camera_id or "unknown",
-                metadata={
-                    **metadata,
-                    "llm_scene_label": scene_raw,
-                    "llm_reasoning": parsed.get("reasoning", ""),
-                },
-            )
-
-        except Exception as exc:
-            log.warning("llm_context_analysis_failed", error=str(exc))
-            return None
+        return None
 
     @staticmethod
     def _match_capability(name: str) -> ComponentCapability | None:

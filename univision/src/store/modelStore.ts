@@ -6,7 +6,6 @@ export type ModelPhase = "pre_launch" | "post_launch" | "transitioning" | "idle"
 interface ModelState {
   phase: ModelPhase;
   activeModel: string | null;
-  navarasaLoaded: boolean;
   primaryLoaded: boolean;
   transitioning: boolean;
   error: string | null;
@@ -17,14 +16,13 @@ interface ModelState {
   /** Swap to primary model for pipeline processing (post-launch). */
   activateForLaunch: () => Promise<boolean>;
 
-  /** Swap back to Navarasa for design / chat (pre-launch). */
+  /** Swap back to design mode (pre-launch). */
   activateForDesign: () => Promise<boolean>;
 }
 
 export const useModelStore = create<ModelState>((set) => ({
   phase: "pre_launch",
   activeModel: null,
-  navarasaLoaded: false,
   primaryLoaded: false,
   transitioning: false,
   error: null,
@@ -35,7 +33,6 @@ export const useModelStore = create<ModelState>((set) => ({
       set({
         phase: data.phase as ModelPhase,
         activeModel: data.active_model,
-        navarasaLoaded: data.navarasa_loaded,
         primaryLoaded: data.primary_loaded,
         error: null,
       });
@@ -51,7 +48,6 @@ export const useModelStore = create<ModelState>((set) => ({
       set({
         phase: data.phase as ModelPhase,
         activeModel: data.active_model,
-        navarasaLoaded: data.navarasa_loaded,
         primaryLoaded: data.primary_loaded,
         transitioning: false,
       });
@@ -70,7 +66,6 @@ export const useModelStore = create<ModelState>((set) => ({
       set({
         phase: data.phase as ModelPhase,
         activeModel: data.active_model,
-        navarasaLoaded: data.navarasa_loaded,
         primaryLoaded: data.primary_loaded,
         transitioning: false,
       });

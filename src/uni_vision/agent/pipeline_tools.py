@@ -447,14 +447,7 @@ async def get_current_config(
         return {"error": "Configuration not available"}
 
     return {
-        "ollama": {
-            "model": config.ollama.model,
-            "temperature": config.ollama.temperature,
-            "num_ctx": config.ollama.num_ctx,
-            "num_predict": config.ollama.num_predict,
-            "timeout_s": config.ollama.timeout_s,
-            "max_retries": config.ollama.max_retries,
-        },
+        "mode": "manual_cv",
         "validation": {
             "adjudication_confidence_threshold": config.validation.adjudication_confidence_threshold,
             "default_locale": config.validation.default_locale,

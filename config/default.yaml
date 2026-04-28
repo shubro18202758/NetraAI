@@ -9,10 +9,10 @@ hardware:
   vram_poll_interval_ms: 500
 
 vram_budgets:
-  llm_weights_mb: 5000       # Region A — Gemma 4 E2B Q4_K_M GGUF weights (~7.2 GB disk, fits entirely on GPU)
-  kv_cache_mb: 512            # Region B — 4096 token context KV cache
-  vision_workspace_mb: 0      # Region C — Not needed (single multimodal model)
-  system_overhead_mb: 512     # Region D — OS + CUDA driver context
+  llm_weights_mb: 0            # Region A — LLM served by local Ollama (Qwen 3.5)
+  kv_cache_mb: 0               # Region B — KV cache managed by Ollama
+  vision_workspace_mb: 2048    # Region C — CV models (YOLO, OCR engines)
+  system_overhead_mb: 512      # Region D — OS + CUDA driver context
 
 pipeline:
   stream_queue_maxsize: 50
@@ -44,22 +44,40 @@ preprocessing:
       sigma_color: 75.0
       sigma_space: 75.0
 
+# ─── UniMind Swarm (local Ollama / Qwen 3.5) ───
+# Multi-role, multi-call ensemble that powers all pipeline reasoning.
+# Backed by a local Ollama server (default http://localhost:11434) serving
+# qwen3.5:9b-q4_K_M.  Used for scene analysis, anomaly detection,
+# risk assessment, and NL workflow design.
 ollama:
   base_url: "http://localhost:11434"
-  model: "gemma4:e2b"              # Single multimodal model — Gemma 4 E2B (5.1B params, 2.3B effective, Text+Image+Audio, 128K ctx)
-  timeout_s: 120
-  num_ctx: 4096                    # Reduced from 128K for VRAM headroom on 8 GB GPU
-  temperature: 1.0                 # Google-recommended default for Gemma 4
-  top_p: 0.95                      # Google-recommended default for Gemma 4
-  top_k: 64                        # Google-recommended default for Gemma 4
-  repeat_penalty: 1.1
-  repeat_last_n: 128
-  num_predict: 1536
-  num_batch: 256
-  num_gpu: -1                      # offload all layers to GPU (Ollama auto-partial-offloads if needed)
-  seed: 42
-  stream: false
-  max_retries: 2
+  model: "qwen3.5:9b-q4_K_M"
+  timeout_s: 300.0
+  num_ctx: 16384
+  num_predict: 6144
+  keep_alive: "30m"
+  max_connections: 64
+  max_keepalive_connections: 32
+
+swarm:
+  vision_model: "qwen3.5:9b-q4_K_M"
+  text_model: "qwen3.5:9b-q4_K_M"
+  utility_model: "qwen3.5:9b-q4_K_M"
+  adjudicator_model: "qwen3.5:9b-q4_K_M"
+  default_fanout: 3
+  default_mode: "adjudicate"     # adjudicate | majority | first
+  member_timeout_s: 30.0
+  base_temperature: 0.2
+  temperature_jitter: 0.10
+  max_tokens: 2048
+  per_role_fanout:
+    Planner: 3
+    VisionScout: 2
+    RiskAnalyst: 3
+    AnomalyHunter: 3
+    DomainExpert: 2
+    Adjudicator: 1
+    Utility: 1
 
 circuit_breaker:
   failure_threshold: 3
@@ -73,8 +91,8 @@ profiling:
   validate_vram_budget_on_start: true
 
 quantization:
-  llm_format: "Q4_K_M"       # GGUF mixed 4-bit K-quants
-  llm_model_tag: "gemma4:e2b"    # Gemma 4 E2B — single multimodal model
+  vision_format: "INT8"
+  vision_engine_ext: ".engine"
 
 database:
   dsn: "postgresql://uni_vision:changeme@localhost:5432/uni_vision"
@@ -95,7 +113,7 @@ manager:
   enabled: true
   hub_cache_dir: "~/.cache/uni_vision/hub"
   vram_total_mb: 8192
-  vram_reserved_for_llm_mb: 5500
+  vram_reserved_mb: 0       # UniMind Swarm runs via local Ollama (Qwen) — no extra reservation here
   max_search_results: 10
   http_timeout_s: 30.0
   default_scene: "general"
@@ -104,22 +122,14 @@ manager:
   max_concurrent_downloads: 2
   component_warmup: true
 
-navarasa:
-  enabled: false                   # Disabled — all tasks handled by Gemma 4 E2B
-  model: "gemma4:e2b"              # Fallback model if anything reads this
-  base_url: "http://localhost:11434"
-  timeout_s: 15.0
-  num_ctx: 4096
-  temperature: 1.0
-  top_p: 0.9
-  top_k: 30
-  num_predict: 512
-  num_gpu: -1
-  seed: 42
-  max_retries: 2
-  default_language: "hi"
-  supported_languages: "hi,te,ta,kn,ml,mr,bn,gu,pa,or,ur,as,kok,ne,sd,en"
-  translate_alerts: false
+# navarasa: optional Indian-context model; primary reasoning now runs on the UniMind Swarm (local Ollama / Qwen 3.5)
+
+agent:
+  enabled: true
+  max_iterations: 10
+  enable_workflow_design: true
+  enable_anomaly_analysis: true
+  enable_risk_analysis: true
 
 api:
   host: "0.0.0.0"

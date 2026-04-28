@@ -1,0 +1,84 @@
+{
+  "selections": [
+    {
+      "type": "rtsp-stream",
+      "reason": "Input source block to ingest real-time video streams from IP cameras supporting RTSP/ONVIF as required by the pipeline specifications."
+    },
+    {
+      "type": "frame-sampler",
+      "reason": "Ingestion block to handle configurable frame rate thresholds and manage processing load by sampling frames appropriately."
+    },
+    {
+      "type": "roi-crop",
+      "reason": "Ingestion block to implement the Region-of-Interest (ROI) masking mechanism, excluding non-critical areas like traffic lanes from detection logic."
+    },
+    {
+      "type": "resize",
+      "reason": "Preprocessing block to adjust resolution to match model input requirements and optimize inference speed while maintaining necessary detail."
+    },
+    {
+      "type": "denoise",
+      "reason": "Preprocessing block to apply hardware-accelerated denoising, essential for handling low-light fire scenarios and reducing sensor noise."
+    },
+    {
+      "type": "contrast-enhance",
+      "reason": "Preprocessing block to implement contrast enhancement, improving visibility of fire signatures in low-light conditions."
+    },
+    {
+      "type": "fire-smoke-detector",
+      "reason": "Detection block specifically designed to isolate red/orange spectral signatures and distinguish dynamic fire flicker from static heat sources."
+    },
+    {
+      "type": "motion-detector",
+      "reason": "Detection block to perform motion-difference analysis, helping to distinguish dynamic fire flicker from stationary objects or static heat sources."
+    },
+    {
+      "type": "anomaly-scorer",
+      "reason": "Detection block to apply temporal smoothing and anomaly scoring to reduce false positives caused by transient lighting changes."
+    },
+    {
+      "type": "object-tracker",
+      "reason": "Post-processing block to execute multi-stage tracking algorithms, maintaining object identity across frames and predicting fire spread trajectory."
+    },
+    {
+      "type": "threshold-gate",
+      "reason": "Post-processing block to enforce deterministic rules by filtering detections based on confidence scores and aspect ratio/size constraints."
+    },
+    {
+      "type": "face-anonymizer",
+      "reason": "Post-processing block to execute privacy-compliant face-blurring and PII-redaction rules on non-fire regions before storing or transmitting frames."
+    },
+    {
+      "type": "easy-ocr",
+      "reason": "OCR block to read fire alarm panel status or hazard signage within the detected frame context using a lightweight engine."
+    },
+    {
+      "type": "paddleocr",
+      "reason": "OCR block to provide a secondary text reading engine for redundancy and higher accuracy in reading hazard signage or panel text."
+    },
+    {
+      "type": "deduplicator",
+      "reason": "Post-processing block to handle text output from OCR engines, ensuring unique text events are processed and preventing duplicate alerts for the same sign."
+    },
+    {
+      "type": "alert-trigger",
+      "reason": "Output block to route high-confidence fire alerts to the SOC via redundant channels with escalating severity levels."
+    },
+    {
+      "type": "video-recorder",
+      "reason": "Output block to automatically trigger local recording policies, capturing high-resolution footage of the event window for forensic analysis."
+    },
+    {
+      "type": "console-logger",
+      "reason": "Output block to log all detection events, false positives, and system health metrics to a centralized SIEM with immutable audit trails."
+    },
+    {
+      "type": "annotator",
+      "reason": "Output block to generate standardized alert payloads with bounding box coordinates and confidence scores for visualization and reporting."
+    },
+    {
+      "type": "scene-classifier",
+      "reason": "Detection block to strengthen the workflow by classifying the scene context, helping to filter out irrelevant detections in non-fire-prone environments."
+    }
+  ]
+}

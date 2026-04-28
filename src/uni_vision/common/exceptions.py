@@ -81,44 +81,85 @@ class VRAMBudgetExceeded(VRAMError):
         super().__init__(f"VRAM region '{region}' exceeded budget: {used_mb:.1f} MB used / {budget_mb:.1f} MB budget")
 
 
-# ── F06  Ollama timeout ──────────────────────────────────────────
+# ── F06  Ollama / LLM errors ─────────────────────────────────────
 
 
 class OllamaError(UniVisionError):
-    """F06 — Ollama service unresponsive or returned an unexpected status.
+    """F06 — Base Ollama / LLM communication error.
 
-    Recovery: 5 s timeout → skip LLM OCR, route to fallback engine.
-    Circuit breaker opens after 3 consecutive timeouts.
+    Recovery: retry with exponential backoff.
+    Persistent → degrade to deterministic-only analysis.
     """
 
 
 class OllamaTimeoutError(OllamaError):
-    """Ollama HTTP request exceeded the configured timeout."""
+    """Ollama request exceeded the configured timeout.
 
-
-class OllamaCircuitOpen(OllamaError):
-    """Circuit breaker is OPEN — all OCR requests bypass Ollama."""
-
-
-# ── F07  LLM parse failure ────────────────────────────────────────
-
-
-class LLMParseError(UniVisionError):
-    """F07 — LLM output could not be parsed into the expected schema.
-
-    Recovery: append error to context, re-prompt (max 2 retries).
-    All retries exhausted → ``PARSE_FAIL`` status.
+    Recovery: retry with longer timeout.  If persistent, check model
+    size and GPU memory availability.
     """
 
 
-# ── F08  LLM repetition loop ─────────────────────────────────────
+class OllamaConnectionError(OllamaError):
+    """Cannot reach the Ollama server.
 
-
-class LLMRepetitionError(UniVisionError):
-    """F08 — LLM entered a repetition loop (output > 2× expected tokens).
-
-    Recovery: abort request, route to fallback OCR engine.
+    Recovery: check Ollama service status.  Auto-retry on startup.
     """
+
+
+class OllamaModelNotFoundError(OllamaError):
+    """Requested model is not available in Ollama.
+
+    Recovery: trigger ``ollama pull <model>`` or check model name.
+    """
+
+
+# ── F06b  Qwen 3.5 (local Ollama) errors ─────────────────────────────
+# The local Ollama/Swarm runtime has been replaced by the Qwen 3.5,
+# a 50-key Ollama-backed multi-role ensemble.  These classes share the
+# F06 failure-class lineage so existing circuit breakers keep working.
+
+
+class SwarmError(OllamaError):
+    """F06 — Qwen 3.5 (local Ollama) communication failure.
+
+    Recovery: try next key in the pool, then retry with exponential backoff.
+    Persistent → degrade to deterministic-only analysis.
+    """
+
+
+class SwarmTimeoutError(SwarmError, OllamaTimeoutError):
+    """A Ollama request exceeded the per-member timeout."""
+
+
+class SwarmConnectionError(SwarmError, OllamaConnectionError):
+    """Cannot reach the Ollama endpoint."""
+
+
+class SwarmModelNotFoundError(SwarmError, OllamaModelNotFoundError):
+    """Requested Ollama model id is not available / has been deprecated."""
+
+
+class SwarmRateLimitedError(SwarmError):
+    """All keys in the pool are rate-limited (HTTP 429).
+
+    Recovery: caller should back off ``retry_after_s`` seconds before retrying.
+    """
+
+    def __init__(self, retry_after_s: float = 30.0, message: str | None = None) -> None:
+        self.retry_after_s = retry_after_s
+        super().__init__(message or f"Ollama client rate-limited; retry after {retry_after_s:.1f}s")
+
+
+class SwarmAuthError(SwarmError):
+    """All keys in the pool failed authentication (HTTP 401/403).
+
+    Recovery: ensure local Ollama is running and the configured model is pulled.
+    """
+
+
+class SwarmPoolExhaustedError(SwarmError):
+    """No usable keys remain in the pool (banned + cooling)."""
 
 
 # ── F09  Database write failure ───────────────────────────────────

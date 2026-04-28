@@ -3,6 +3,8 @@
 > **System Codename:** Uni_Vision  
 > **Domain:** Computer Vision · Deep Learning · Intelligent Transportation Systems  
 > **Version:** 0.1.0  
+
+> ⚠️ **MANUAL MODE:** All references to Gemma 4 E2B, Navarasa 2.0, and Ollama in this document are historical. The system now operates in manual mode without any LLM dependency.
 > **Last Updated:** 2026-03-21  
 > **Classification:** Internal Technical Reference  
 > **Hardware Target:** NVIDIA RTX 4070 — 8192 MB VRAM  
@@ -352,7 +354,7 @@ Uni_Vision/
 │   ├── monitoring/                   # Observability
 │   │   ├── metrics.py                # 14+ Prometheus metrics definitions
 │   │   ├── vram_monitor.py           # VRAM polling (pynvml, 500ms interval)
-│   │   ├── health.py                 # HealthService (GPU/Ollama/DB/stream checks)
+│   │   ├── health.py                 # HealthService (GPU/UniMind Swarm/DB/stream checks)
 │   │   ├── profiler.py               # @profile_stage decorator, ring buffer
 │   │   └── vram_budget.py            # VRAMBudgetReport, validate_budget()
 │   │

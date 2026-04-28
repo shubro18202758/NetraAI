@@ -73,7 +73,7 @@ class TestHealthEndpoint:
         mock_status = HealthStatus(
             healthy=True,
             gpu_available=True,
-            ollama_reachable=True,
+            swarm_healthy=True,
             database_connected=True,
             streams_connected=2,
             streams_total=3,
@@ -100,7 +100,7 @@ class TestHealthEndpoint:
         mock_status = HealthStatus(
             healthy=False,
             gpu_available=False,
-            ollama_reachable=False,
+            swarm_healthy=False,
             database_connected=False,
             streams_connected=0,
             streams_total=0,

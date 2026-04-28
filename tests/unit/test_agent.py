@@ -504,30 +504,6 @@ class TestKnowledgeBase:
 
 
 # ═══════════════════════════════════════════════════════════════════
-# ──  LLM client tests  ───────────────────────────────────────────
-# ═══════════════════════════════════════════════════════════════════
-
-
-class TestAgentLLMClient:
-    """Test the LLM client configuration."""
-
-    def test_client_creation(self):
-        from uni_vision.agent.llm_client import AgentLLMClient
-
-        config = MagicMock()
-        config.host = "http://localhost:11434"
-        config.model = "gemma4:e2b"
-
-        # httpx is stubbed in test env — just verify no crash
-        try:
-            client = AgentLLMClient(config=config, timeout_s=30.0, max_tokens=1024)
-            assert client is not None
-        except Exception:
-            # httpx stub may not support full init — that's OK
-            pass
-
-
-# ═══════════════════════════════════════════════════════════════════
 # ──  Prompts tests  ──────────────────────────────────────────────
 # ═══════════════════════════════════════════════════════════════════
 
@@ -691,9 +667,9 @@ class TestAgentAPIEndpoints:
         resp = test_client.get("/api/agent/agents")
         assert resp.status_code == 200
         data = resp.json()
-        assert data["total"] == 4
+        assert data["total"] == 3
         roles = {a["role"] for a in data["agents"]}
-        assert roles == {"ocr_quality", "analytics", "operations", "workflow_designer"}
+        assert roles == {"ocr_quality", "analytics", "operations"}
 
     def test_agent_audit_empty(self, test_client):
         resp = test_client.get("/api/agent/audit")

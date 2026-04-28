@@ -24,6 +24,8 @@ interface GraphState {
   duplicateBlock: (blockId: string) => void;
   updateBlockConfig: (blockId: string, key: string, value: string | number | boolean) => void;
   updateBlockLabel: (blockId: string, label: string) => void;
+  /** Replace the entire block config from a raw JSON object (code editor). */
+  updateBlockRaw: (blockId: string, config: Record<string, string | number | boolean>) => void;
   updateBlockPositions: (positions: Map<string, { x: number; y: number }>) => void;
   setSelectedBlockId: (id: string | null) => void;
   setProjectName: (name: string) => void;
@@ -117,6 +119,17 @@ export const useGraphStore = create<GraphState>((set, get) => ({
     set((state) => {
       const blocks = state.blocks.map((block) =>
         block.id === blockId ? { ...block, label } : block,
+      );
+      saveGraph({ project: { name: state.projectName, version: "0.1.0" }, blocks, connections: state.connections });
+      return { blocks };
+    });
+  },
+  updateBlockRaw: (blockId, config) => {
+    set((state) => {
+      const blocks = state.blocks.map((block) =>
+        block.id === blockId
+          ? { ...block, config, status: "configured" as const }
+          : block,
       );
       saveGraph({ project: { name: state.projectName, version: "0.1.0" }, blocks, connections: state.connections });
       return { blocks };

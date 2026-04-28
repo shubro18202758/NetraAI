@@ -1,6 +1,8 @@
 # Uni_Vision — System Architecture
 
-> **Date:** 2026-03-26 · **Hardware Target:** NVIDIA RTX 4070 (8 GB VRAM) · **LLM:** Gemma 4 E2B Q4_K_M via Ollama
+> **Date:** 2026-03-26 · **Hardware Target:** NVIDIA RTX 4070 (8 GB VRAM) · **Mode:** Manual (no LLM)
+
+> ⚠️ **MANUAL MODE:** All references to Gemma 4 E2B, Navarasa 2.0, and Ollama in this document are historical. The system now operates without any LLM dependency. Ollama has been removed from docker-compose, and all LLM code paths return heuristic/rule-based fallbacks.
 
 ---
 

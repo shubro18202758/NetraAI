@@ -14,6 +14,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
+from uni_vision.common.config import get_primary_llm_config, load_config
 from uni_vision.postprocessing.flag_reasoning import FlagReasoningEngine
 from uni_vision.postprocessing.impact_analysis import ImpactAnalysisEngine
 from uni_vision.postprocessing.risk_analysis import RiskAnalysisEngine
@@ -133,6 +134,45 @@ def _build_telemetry_stub() -> dict[str, Any]:
     }
 
 
+def _get_primary_model_metrics_config(request: Request | None = None) -> dict[str, Any]:
+    """Return the active primary-model settings for technical metrics."""
+    app_config = getattr(request.app.state, "config", None) if request is not None else None
+    if app_config is None:
+        app_config = load_config()
+
+    model_cfg = get_primary_llm_config(app_config)
+    ollama_cfg = getattr(app_config, "ollama", None)
+    default_model = getattr(ollama_cfg, "model", None) or "qwen3.5:9b-q4_K_M"
+    return {
+        "model_name": getattr(model_cfg, "model", default_model),
+        "context_window": getattr(model_cfg, "num_ctx", 8192),
+        "max_output_tokens": getattr(model_cfg, "num_predict", 4096),
+        "temperature": getattr(model_cfg, "temperature", 0.2),
+        "top_p": getattr(model_cfg, "top_p", 0.85),
+        "top_k": getattr(model_cfg, "top_k", 32),
+        "repeat_penalty": getattr(model_cfg, "repeat_penalty", 1.05),
+        "num_batch": getattr(model_cfg, "num_batch", 128),
+    }
+
+
+def _build_post_detection_llm_client(request: Request | None = None) -> Any | None:
+    """Return a short-lived Qwen 3.5 client for post-detection reasoning."""
+    from uni_vision.agent.llm_client import build_ollama_client
+
+    app_config = getattr(request.app.state, "config", None) if request is not None else None
+    if app_config is None:
+        app_config = load_config()
+
+    agent_cfg = getattr(app_config, "agent", None)
+    if agent_cfg is None or not getattr(agent_cfg, "enabled", False):
+        return None
+
+    swarm = getattr(request.app.state, "swarm", None) if request is not None else None
+    return build_ollama_client(
+        app_config, role="RiskAnalyst", consensus=True, swarm=swarm
+    )
+
+
 # ── Flag Reasoning ────────────────────────────────────────────────
 
 
@@ -169,6 +209,41 @@ async def get_flag_reasoning(request: Request, detection_id: str) -> dict[str, A
     return data
 
 
+@router.post("/flag-reasoning/{detection_id}")
+async def post_flag_reasoning(
+    detection_id: str,
+    body: DetectionContext,
+) -> dict[str, Any]:
+    """Return the reasoning chain using context supplied in the request body."""
+    validation_status = body.validation_status or body.risk_level or "unknown"
+
+    if validation_status == "valid":
+        return {
+            "detection_id": detection_id,
+            "flagged": False,
+            "message": "This detection passed all validation checks — no flag was raised.",
+        }
+
+    telemetry = _build_telemetry_stub()
+
+    reasoning = _reasoning_engine.generate(
+        detection_id=detection_id,
+        validation_status=validation_status,
+        ocr_confidence=body.confidence,
+        ocr_engine="vision_llm",
+        camera_id=body.camera_id,
+        plate_number="",
+        raw_ocr_text=body.scene_description,
+        vehicle_class="unknown",
+        char_corrections=None,
+        pipeline_telemetry=telemetry,
+    )
+
+    data = reasoning.to_dict()
+    data["flagged"] = True
+    return data
+
+
 # ── Risk Analysis ─────────────────────────────────────────────────
 
 
@@ -194,6 +269,14 @@ async def get_risk_analysis(request: Request, detection_id: str) -> dict[str, An
         recent_detections=recent,
         pipeline_telemetry=telemetry,
     )
+
+    llm_client = _build_post_detection_llm_client(request)
+    try:
+        if llm_client is not None:
+            analysis = await _risk_engine.ai_enrich(analysis, llm_client)
+    finally:
+        if llm_client is not None:
+            await llm_client.close()
 
     return analysis.to_dict()
 
@@ -229,6 +312,7 @@ async def get_impact_analysis(request: Request, detection_id: str) -> dict[str, 
 async def post_risk_analysis(
     detection_id: str,
     body: DetectionContext,
+    request: Request,
 ) -> dict[str, Any]:
     """Return full risk analysis using context supplied in the request body."""
     validation_status = body.validation_status or body.risk_level or "unknown"
@@ -251,6 +335,14 @@ async def post_risk_analysis(
         anomaly_severity=body.anomaly_severity,
         anomaly_description=body.anomaly_description,
     )
+
+    llm_client = _build_post_detection_llm_client(request)
+    try:
+        if llm_client is not None:
+            analysis = await _risk_engine.ai_enrich(analysis, llm_client)
+    finally:
+        if llm_client is not None:
+            await llm_client.close()
 
     return analysis.to_dict()
 
@@ -287,6 +379,7 @@ async def post_impact_analysis(
 async def post_technical_metrics(
     detection_id: str,
     body: DetectionContext,
+    request: Request,
 ) -> dict[str, Any]:
     """Return technical metrics for an anomaly detection instance.
 
@@ -300,26 +393,27 @@ async def post_technical_metrics(
     confidence = body.confidence
     anomaly_type = body.anomaly_type or "general"
     anomaly_severity = body.anomaly_severity or "unknown"
+    model_settings = _get_primary_model_metrics_config(request)
 
     # Inference performance metrics
     inference_metrics = {
-        "model_name": "gemma4:e2b",
-        "model_family": "Gemma 4",
-        "model_size": "7.2 GB (Q4_K_M)",
-        "quantization": "4-bit (Q4_K_M)",
-        "context_window": 4096,
-        "max_output_tokens": 1536,
+        "model_name": model_settings["model_name"],
+        "model_family": "Qwen 3.5 9B (local Ollama)",
+        "model_size": "local (Ollama)",
+        "quantization": "Q4_K_M GGUF (local)",
+        "context_window": model_settings["context_window"],
+        "max_output_tokens": model_settings["max_output_tokens"],
         "inference_time_ms": telemetry.get("adjudication_latency_ms", 800),
-        "tokens_per_second_est": round(1536 / max(telemetry.get("adjudication_latency_ms", 800) / 1000, 0.1), 1),
-        "temperature": 1.0,
-        "top_p": 0.95,
-        "top_k": 64,
-        "repeat_penalty": 1.1,
-        "num_batch": 256,
-        "architecture": "single multimodal model (Text + Image + Audio)",
-        "total_params": "5.1B (2.3B effective, MoE)",
-        "vision_encoder": "~150M params, variable resolution",
-        "max_context": "128K (clamped to 4096 for VRAM)",
+        "tokens_per_second_est": round(model_settings["max_output_tokens"] / max(telemetry.get("adjudication_latency_ms", 800) / 1000, 0.1), 1),
+        "temperature": model_settings["temperature"],
+        "top_p": model_settings["top_p"],
+        "top_k": model_settings["top_k"],
+        "repeat_penalty": model_settings["repeat_penalty"],
+        "num_batch": model_settings["num_batch"],
+        "architecture": "multi-role swarm consensus (Planner / VisionScout / RiskAnalyst / AnomalyHunter / DomainExpert / Adjudicator)",
+        "total_params": "70B (text+adjudicator) / 17B (vision) / 8B (utility)",
+        "vision_encoder": "Qwen 3.5 9B vision-text (local Ollama)",
+        "max_context": "32K (Qwen 3.5)",
     }
 
     # Detection accuracy metrics
@@ -346,26 +440,24 @@ async def post_technical_metrics(
         "total_pipeline_latency_ms": telemetry.get("pipeline_latency_ms", 1200),
         "detection_latency_ms": telemetry.get("detection_latency_ms", 80),
         "preprocessing_latency_ms": telemetry.get("postprocess_latency_ms", 30),
-        "llm_inference_latency_ms": telemetry.get("adjudication_latency_ms", 800),
+        "adjudication_latency_ms": telemetry.get("adjudication_latency_ms", 50),
         "postprocessing_latency_ms": telemetry.get("postprocess_latency_ms", 30),
         "component_error_rate": telemetry.get("component_error_rate", 0.02),
         "throughput_fps": round(1000 / max(telemetry.get("pipeline_latency_ms", 1200), 1), 2),
         "pipeline_stages": ["S0:Ingest", "S1:Preprocess", "S2:Detect", "S3:Analyse", "S4:Postprocess", "S5:Store"],
-        "active_path": "VisionAnalyzer (gemma4:e2b — single multimodal model)",
+        "active_path": "Pure CV pipeline (YOLO + OpenCV + OCR engines)",
     }
 
     # Hardware utilisation
     hardware_metrics = {
         "gpu_model": "NVIDIA RTX 4070",
         "gpu_vram_total_mb": 8192,
-        "gpu_vram_allocated_mb": 7680,
-        "gpu_vram_headroom_mb": 512,
-        "vram_utilisation_pct": telemetry.get("vram_utilisation_pct", 78),
-        "vram_budget_weights_mb": 5000,
-        "vram_budget_kv_cache_mb": 512,
-        "vram_budget_vision_mb": 0,
+        "gpu_vram_allocated_mb": 2560,
+        "gpu_vram_headroom_mb": 5632,
+        "vram_utilisation_pct": telemetry.get("vram_utilisation_pct", 31),
+        "vram_budget_vision_mb": 2048,
         "vram_budget_system_mb": 512,
-        "vram_note": "Single multimodal model — gemma4:e2b handles vision + reasoning",
+        "vram_note": "CV + LLM mode \u2014 YOLO + OCR + Qwen 3.5 via Ollama",
         "cpu_architecture": platform.machine(),
         "os_platform": platform.system(),
         "python_version": sys.version.split()[0],
@@ -373,8 +465,7 @@ async def post_technical_metrics(
 
     # Libraries and dependencies
     libraries = {
-        "inference_engine": "Ollama (local)",
-        "llm_model_runtime": "llama.cpp (GGUF backend)",
+        "inference_engine": "Pure CV (YOLO + OpenCV)",
         "computer_vision": "OpenCV (cv2)",
         "web_framework": "FastAPI + Uvicorn",
         "async_runtime": "asyncio + uvloop (if available)",

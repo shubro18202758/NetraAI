@@ -25,7 +25,6 @@ from uni_vision.agent.memory import WorkingMemory
 from uni_vision.agent.prompts import build_agent_system_prompt, build_observation_message
 
 if TYPE_CHECKING:
-    from uni_vision.agent.llm_client import AgentLLMClient
     from uni_vision.agent.tools import ToolRegistry, ToolResult
 
 logger = logging.getLogger(__name__)
@@ -61,8 +60,8 @@ class AgentLoop:
 
     Parameters
     ----------
-    llm_client : AgentLLMClient
-        Shared Ollama client for agent reasoning.
+    llm_client : Any
+        Reserved parameter (unused — manual CV mode).
     registry : ToolRegistry
         Registry of available tools.
     max_iterations : int
@@ -71,12 +70,12 @@ class AgentLoop:
 
     def __init__(
         self,
-        llm_client: AgentLLMClient,
+        llm_client: Any,
         registry: ToolRegistry,
         *,
         max_iterations: int = 10,
     ) -> None:
-        self._llm = llm_client
+        self._llm = llm_client  # OllamaClient for the primary Swarm model
         self._registry = registry
         self._max_iterations = max_iterations
 
@@ -232,14 +231,64 @@ class AgentLoop:
         try:
             return json.loads(content)
         except json.JSONDecodeError:
-            # Try to find JSON within the response
-            start = content.find("{")
-            end = content.rfind("}") + 1
-            if start >= 0 and end > start:
-                try:
-                    return json.loads(content[start:end])
-                except json.JSONDecodeError:
-                    pass
+            pass
 
-            logger.debug("agent_json_parse_failed content=%s", content[:200])
-            return {"answer": content}
+        # Try to find JSON within the response
+        start = content.find("{")
+        end = content.rfind("}") + 1
+        if start >= 0 and end > start:
+            try:
+                return json.loads(content[start:end])
+            except json.JSONDecodeError:
+                pass
+
+        # Try to find a JSON block with nested braces (balanced extraction)
+        if start >= 0:
+            depth = 0
+            for i in range(start, len(content)):
+                if content[i] == "{":
+                    depth += 1
+                elif content[i] == "}":
+                    depth -= 1
+                if depth == 0:
+                    try:
+                        return json.loads(content[start : i + 1])
+                    except json.JSONDecodeError:
+                        break
+
+        logger.debug("agent_json_parse_failed content=%s", content[:200])
+        return {"answer": self._clean_answer_text(content)}
+
+    @staticmethod
+    def _clean_answer_text(text: str) -> str:
+        """Sanitise raw LLM text into a clean natural-language answer.
+
+        Strips JSON artefacts, ReAct format remnants, and leading/trailing
+        noise that sometimes leak through when the model doesn't produce
+        valid structured output.
+        """
+        import re
+
+        cleaned = text.strip()
+
+        # Remove common ReAct preamble patterns
+        for prefix in ("Final Answer:", "Answer:", "Thought:", "Action:"):
+            if cleaned.lower().startswith(prefix.lower()):
+                cleaned = cleaned[len(prefix):].strip()
+
+        # Remove stray JSON-like wrappers (e.g. {"answer": "..."})
+        m = re.match(r'^\{\s*"answer"\s*:\s*"(.+)"\s*\}$', cleaned, re.DOTALL)
+        if m:
+            cleaned = m.group(1)
+
+        # Unescape common JSON escapes
+        cleaned = (
+            cleaned.replace("\\n", "\n")
+            .replace('\\"', '"')
+            .replace("\\\\", "\\")
+        )
+
+        # Collapse excessive blank lines
+        cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+
+        return cleaned.strip()

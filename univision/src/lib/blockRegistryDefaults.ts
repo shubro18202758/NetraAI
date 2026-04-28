@@ -317,21 +317,7 @@ export const STATIC_BLOCK_DEFAULTS: BlockDefinition[] = [
       { key: "instruction", label: "Your Instruction", type: "textarea", placeholder: "Describe the zone boundaries..." },
     ],
   },
-  {
-    type: "llm-vision",
-    label: "LLM Vision Analyzer",
-    description: "Multipurpose AI vision analysis — scene understanding, anomaly reasoning, threat detection.",
-    category: "Analysis",
-    inputs: [{ id: "frame-in", name: "frame", type: "frame", direction: "input" }],
-    outputs: [
-      { id: "score-out", name: "score", type: "score", direction: "output" },
-      { id: "text-out", name: "text", type: "text", direction: "output" },
-    ],
-    defaults: { instruction: "Analyze the scene for any anomalies, threats, or noteworthy events" },
-    configSchema: [
-      { key: "instruction", label: "Your Instruction", type: "textarea", placeholder: "Describe what to analyze — works for ANY domain..." },
-    ],
-  },
+
 
   /* ── Tracking ──────────────────────────────────────── */
   {

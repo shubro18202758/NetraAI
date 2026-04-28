@@ -140,6 +140,39 @@ def validate_graph(
     """Validate graph structure. Returns a list of issues (may be empty)."""
     issues: list[dict[str, Any]] = []
     node_map = {n.id: n for n in nodes}
+    get_block = getattr(block_registry, "get_block", None)
+
+    for node in nodes:
+        if (
+            node.type.startswith("ai.")
+            or node.type.startswith("ai-")
+            or node.category == "AI"
+        ):
+            issues.append(
+                {
+                    "id": f"runtime-ai-{node.id}",
+                    "level": "error",
+                    "message": (
+                        f"Block '{node.label}' ({node.type}) is not allowed in the live graph. "
+                        "Swarm is reserved for workflow design and post-detection analysis APIs."
+                    ),
+                    "blockId": node.id,
+                }
+            )
+            continue
+
+        if callable(get_block) and get_block(node.type) is None:
+            issues.append(
+                {
+                    "id": f"unknown-type-{node.id}",
+                    "level": "error",
+                    "message": (
+                        f"Unknown block type '{node.type}' for block '{node.label}'. "
+                        "Refresh the registry before deploying this graph."
+                    ),
+                    "blockId": node.id,
+                }
+            )
 
     # Check for cycles
     _, cycle_err = topological_sort([n.id for n in nodes], edges)
@@ -229,7 +262,11 @@ class GraphEngine:
 
     # ── Graph loading ─────────────────────────────────────────────
 
-    def load_graph(self, graph_json: dict[str, Any]) -> list[dict[str, Any]]:
+    def load_graph(
+        self,
+        graph_json: dict[str, Any],
+        block_registry: Any = None,
+    ) -> list[dict[str, Any]]:
         """Load a ProjectGraph dict, validate, and store for execution.
 
         Returns a list of validation issues (empty = valid).
@@ -262,7 +299,7 @@ class GraphEngine:
                 )
             )
 
-        issues = validate_graph(nodes, edges)
+        issues = validate_graph(nodes, edges, block_registry)
 
         # Only store if no errors
         has_errors = any(i["level"] == "error" for i in issues)
@@ -296,6 +333,7 @@ class GraphEngine:
     async def execute(
         self,
         initial_data: dict[str, Any] | None = None,
+        preseeded_nodes: dict[str, dict[str, Any]] | None = None,
     ) -> ExecutionResult:
         """Execute the loaded graph with optional initial data.
 
@@ -304,6 +342,12 @@ class GraphEngine:
         nodes.  For example::
 
             {"block-input:frame-out": frame_array}
+
+        ``preseeded_nodes`` is a dict keyed by block ID mapping to
+        pre-computed output dicts.  Nodes listed here skip handler
+        execution — their outputs are placed directly into the data
+        bus.  This lets the pipeline inject already-captured frames
+        into source nodes without re-reading from file.
 
         Returns an ``ExecutionResult`` with all outputs from terminal nodes.
         """
@@ -340,10 +384,29 @@ class GraphEngine:
         # Track which nodes are terminal (have no outgoing edges)
         has_outgoing = {e.source for e in edges}
 
+        _preseeded = preseeded_nodes or {}
+
         # Execute nodes in topological order
         for node_id in sorted_ids:
             node = node_map[node_id]
             st = time.perf_counter()
+
+            # If this node has pre-seeded outputs (e.g., pipeline-captured
+            # frame injected into a source node), skip handler execution
+            if node_id in _preseeded:
+                outputs = _preseeded[node_id]
+                if isinstance(outputs, dict):
+                    for port_id, value in outputs.items():
+                        data_bus[f"{node_id}:{port_id}"] = value
+                    result.node_outputs[node_id] = outputs
+                else:
+                    result.node_outputs[node_id] = {"_default": outputs}
+                    data_bus[f"{node_id}:_default"] = outputs
+                result.executed_nodes.append(node_id)
+                result.stage_timings[node_id] = (time.perf_counter() - st) * 1000
+                if node_id not in has_outgoing:
+                    result.terminal_outputs[node_id] = result.node_outputs[node_id]
+                continue
 
             # Collect inputs from data bus
             node_inputs: dict[str, Any] = {}
@@ -359,6 +422,24 @@ class GraphEngine:
             # Look up handler
             handler_key = node.handler_key or f"_type.{node.type}"
             handler = self._handlers.get(handler_key, _passthrough_handler)
+            is_passthrough = handler is _passthrough_handler
+            logger.info(
+                "graph_node_dispatch node=%s type=%s handler_key=%s resolved=%s",
+                node_id,
+                node.type,
+                handler_key,
+                "PASSTHROUGH" if is_passthrough else handler.__name__,
+            )
+            if is_passthrough:
+                logger.warning(
+                    "graph_node_no_handler node=%s type=%s key=%s "
+                    "available_keys=%d input_ports=%s",
+                    node_id,
+                    node.type,
+                    handler_key,
+                    len(self._handlers),
+                    list(node_inputs.keys()),
+                )
 
             try:
                 outputs = await _call_handler(handler, node_inputs, node.config)
@@ -407,8 +488,7 @@ class GraphEngine:
     def describe_graph(self) -> str:
         """Return a human-readable description of the current graph.
 
-        Used to inject graph context into the agent's system prompt
-        so Gemma 4 E2B and Navarasa 2.0 understand the current pipeline.
+        Used to provide pipeline context for debugging and monitoring.
         """
         if not self._current_graph_nodes:
             return "No pipeline graph is currently deployed."
@@ -446,6 +526,12 @@ class GraphEngine:
 
 def _passthrough_handler(inputs: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
     """Default handler: passes all inputs through as outputs."""
+    logger.warning(
+        "passthrough_handler_used — no registered handler matched. "
+        "inputs_keys=%s config_keys=%s",
+        list(inputs.keys()),
+        list(config.keys()),
+    )
     return dict(inputs)
 
 

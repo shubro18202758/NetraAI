@@ -33,18 +33,18 @@ export function ExecutionDashboard() {
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -10 }}
-        className="absolute top-14 right-3 z-20 w-64 rounded-xl border border-slate-700/40 bg-[#0b1525]/95 backdrop-blur-md shadow-2xl shadow-black/30"
+        className="absolute top-14 right-3 z-20 w-64 rounded-xl border-2 border-orange-300 bg-white backdrop-blur-md shadow-2xl shadow-orange-300/30"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-3 py-2 border-b border-slate-800/50">
+        <div className="flex items-center justify-between px-3 py-2 border-b border-orange-200">
           <div className="flex items-center gap-2">
-            <BarChart3 size={13} className="text-slate-400" />
-            <span className="text-[10px] font-bold text-slate-200 uppercase tracking-wider">
+            <BarChart3 size={13} className="text-orange-500" />
+            <span className="text-[10px] font-bold text-stone-800 uppercase tracking-wider">
               Pipeline Execution
             </span>
           </div>
           {isExecuting && (
-            <span className="flex items-center gap-1 text-[8px] text-emerald-400 font-bold animate-pulse">
+            <span className="flex items-center gap-1 text-[8px] text-amber-600 font-bold animate-pulse">
               <Activity size={10} /> LIVE
             </span>
           )}
@@ -53,16 +53,16 @@ export function ExecutionDashboard() {
         {/* Progress bar */}
         <div className="px-3 pt-2">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[8px] text-slate-500 font-medium">Overall Progress</span>
-            <span className="text-[9px] text-slate-300 font-bold tabular-nums">{progressPct}%</span>
+            <span className="text-[8px] text-stone-500 font-medium">Overall Progress</span>
+            <span className="text-[9px] text-stone-700 font-bold tabular-nums">{progressPct}%</span>
           </div>
-          <div className="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+          <div className="h-1.5 w-full rounded-full bg-orange-50 overflow-hidden">
             <motion.div
               className="h-full rounded-full"
               style={{
                 background: stats.error > 0
                   ? "linear-gradient(90deg, #3b82f6, #f43f5e)"
-                  : "linear-gradient(90deg, #3b82f6, #60a5fa)",
+                  : "linear-gradient(90deg, #3b82f6, #f59e42)",
               }}
               initial={{ width: 0 }}
               animate={{ width: `${progressPct}%` }}
@@ -73,31 +73,31 @@ export function ExecutionDashboard() {
 
         {/* Stats grid */}
         <div className="grid grid-cols-4 gap-1 px-3 py-2">
-          <div className="flex flex-col items-center py-1 rounded-md bg-slate-800/30">
-            <Loader2 size={10} className={`text-blue-400 ${stats.running > 0 ? "animate-spin" : ""}`} />
-            <span className="text-[10px] font-bold text-blue-300 tabular-nums mt-0.5">{stats.running}</span>
-            <span className="text-[6px] text-slate-500 uppercase">Active</span>
+          <div className="flex flex-col items-center py-1 rounded-md bg-orange-100">
+            <Loader2 size={10} className={`text-orange-600 ${stats.running > 0 ? "animate-spin" : ""}`} />
+            <span className="text-[10px] font-bold text-orange-700 tabular-nums mt-0.5">{stats.running}</span>
+            <span className="text-[6px] text-stone-500 uppercase">Active</span>
           </div>
-          <div className="flex flex-col items-center py-1 rounded-md bg-slate-800/30">
-            <Play size={10} className="text-slate-400" />
-            <span className="text-[10px] font-bold text-slate-300 tabular-nums mt-0.5">{stats.queued}</span>
-            <span className="text-[6px] text-slate-500 uppercase">Queued</span>
+          <div className="flex flex-col items-center py-1 rounded-md bg-orange-100">
+            <Play size={10} className="text-stone-400" />
+            <span className="text-[10px] font-bold text-stone-700 tabular-nums mt-0.5">{stats.queued}</span>
+            <span className="text-[6px] text-stone-500 uppercase">Queued</span>
           </div>
-          <div className="flex flex-col items-center py-1 rounded-md bg-slate-800/30">
-            <CheckCircle2 size={10} className="text-emerald-400" />
-            <span className="text-[10px] font-bold text-emerald-300 tabular-nums mt-0.5">{stats.success}</span>
-            <span className="text-[6px] text-slate-500 uppercase">Done</span>
+          <div className="flex flex-col items-center py-1 rounded-md bg-orange-100">
+            <CheckCircle2 size={10} className="text-amber-600" />
+            <span className="text-[10px] font-bold text-amber-700 tabular-nums mt-0.5">{stats.success}</span>
+            <span className="text-[6px] text-stone-500 uppercase">Done</span>
           </div>
-          <div className="flex flex-col items-center py-1 rounded-md bg-slate-800/30">
+          <div className="flex flex-col items-center py-1 rounded-md bg-orange-100">
             <XCircle size={10} className="text-red-400" />
-            <span className="text-[10px] font-bold text-red-300 tabular-nums mt-0.5">{stats.error}</span>
-            <span className="text-[6px] text-slate-500 uppercase">Failed</span>
+            <span className="text-[10px] font-bold text-red-600 tabular-nums mt-0.5">{stats.error}</span>
+            <span className="text-[6px] text-stone-500 uppercase">Failed</span>
           </div>
         </div>
 
         {/* Per-node execution list */}
         <div className="px-3 pb-2 max-h-40 overflow-y-auto">
-          <p className="text-[7px] text-slate-600 uppercase tracking-wider font-bold mb-1">Node Status</p>
+          <p className="text-[7px] text-stone-400 uppercase tracking-wider font-bold mb-1">Node Status</p>
           {blocks.map((block) => {
             const state = executionStates[block.id] ?? "idle";
             const catColor = getCategoryColor(block.category);
@@ -110,21 +110,21 @@ export function ExecutionDashboard() {
                   className="h-1.5 w-1.5 rounded-full shrink-0"
                   style={{ backgroundColor: catColor }}
                 />
-                <span className="text-[8px] text-slate-400 truncate flex-1">{block.label}</span>
+                <span className="text-[8px] text-stone-400 truncate flex-1">{block.label}</span>
                 {state === "running" && (
-                  <Loader2 size={8} className="text-blue-400 animate-spin shrink-0" />
+                  <Loader2 size={8} className="text-orange-600 animate-spin shrink-0" />
                 )}
                 {state === "success" && (
-                  <CheckCircle2 size={8} className="text-emerald-400 shrink-0" />
+                  <CheckCircle2 size={8} className="text-amber-600 shrink-0" />
                 )}
                 {state === "error" && (
                   <XCircle size={8} className="text-red-400 shrink-0" />
                 )}
                 {state === "queued" && (
-                  <Clock size={8} className="text-slate-500 shrink-0" />
+                  <Clock size={8} className="text-stone-500 shrink-0" />
                 )}
                 {state === "idle" && (
-                  <div className="h-1 w-1 rounded-full bg-slate-700 shrink-0" />
+                  <div className="h-1 w-1 rounded-full bg-stone-200 shrink-0" />
                 )}
               </div>
             );

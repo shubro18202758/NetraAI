@@ -7,22 +7,22 @@ import { BlockCategorySection } from "./BlockCategorySection";
 /** Quick-start mini-pipelines the user can add in one click. */
 const QUICK_SNIPPETS = [
   {
-    label: "Camera → AI Scan",
+    label: "Camera → Detection",
     icon: Camera,
-    types: ["rtsp-stream", "frame-sampler", "llm-vision"],
-    color: "#22d3ee",
+    types: ["rtsp-stream", "frame-sampler", "yolo-detector"],
+    color: "#f5a050",
   },
   {
     label: "Anomaly Monitor",
     icon: Eye,
     types: ["yolo-detector", "anomaly-scorer", "alert-trigger"],
-    color: "#a78bfa",
+    color: "#f5a050",
   },
   {
     label: "Safety Pipeline",
     icon: ShieldCheck,
     types: ["motion-detector", "pose-estimator", "dispatcher"],
-    color: "#4ade80",
+    color: "#fbbf24",
   },
   {
     label: "Fire Watch",
@@ -45,7 +45,14 @@ export function BlockPalette() {
   const addBlock = useGraphStore((s) => s.addBlock);
   const blockCount = useGraphStore((s) => s.blocks.length);
 
-  const grouped = blocks.reduce<Record<string, typeof blocks>>((acc, definition) => {
+  const visibleBlocks = blocks.filter(
+    (definition) =>
+      definition.category !== "AI" &&
+      !definition.type.startsWith("ai.") &&
+      !definition.type.startsWith("ai-"),
+  );
+
+  const grouped = visibleBlocks.reduce<Record<string, typeof blocks>>((acc, definition) => {
     if (query && !definition.label.toLowerCase().includes(query.toLowerCase()) && !definition.type.toLowerCase().includes(query.toLowerCase())) {
       return acc;
     }
@@ -65,24 +72,24 @@ export function BlockPalette() {
   };
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col rounded-md border border-slate-700/30 bg-[#0d1525]">
+    <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-md border border-stone-200 bg-white">
       {/* Header with block count */}
       <div className="flex items-center justify-between px-4 pt-3 pb-1">
-        <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">Block Palette</span>
-        <span className="rounded bg-slate-800/50 px-2 py-0.5 text-[10px] font-medium text-slate-500 border border-slate-700/20">
+        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-orange-600">Block Palette</span>
+        <span className="rounded-full bg-yellow-400 px-2 py-0.5 text-[10px] font-bold text-black shadow-sm shadow-yellow-400/30">
           {blockCount} on canvas
         </span>
       </div>
 
-      {/* Quick pipeline snippets */}
-      <div className="flex gap-1.5 px-3 pb-2">
+      {/* Quick pipeline snippets — wrap so they never push the panel wider */}
+      <div className="flex flex-wrap gap-1.5 px-3 pb-2">
         {QUICK_SNIPPETS.map((snippet) => {
           const Icon = snippet.icon;
           return (
             <button
               key={snippet.label}
               onClick={() => handleQuickAdd(snippet.types)}
-              className="flex flex-1 items-center gap-1 rounded-md border border-slate-700/40 bg-[#0d1525]/80 px-2 py-1.5 text-[10px] font-medium text-slate-400 hover:border-slate-600/50 hover:text-slate-200 hover:bg-slate-800/40 transition-all"
+              className="flex min-w-0 flex-1 basis-[calc(50%-0.375rem)] items-center gap-1 rounded-md border border-orange-200 bg-orange-50 px-2 py-1.5 text-[10px] font-medium text-orange-700 hover:border-yellow-400 hover:text-yellow-800 hover:bg-yellow-50 hover:shadow-sm hover:shadow-yellow-300/30 transition-all"
               title={`Quick-add: ${snippet.types.join(" → ")}`}
             >
               <Icon size={11} style={{ color: snippet.color }} />
@@ -93,28 +100,28 @@ export function BlockPalette() {
       </div>
 
       {/* Search */}
-      <div className="mx-3 mb-2 flex items-center gap-2 rounded-md border border-slate-700/40 bg-[#0d1525] px-3 py-2 focus-within:ring-1 focus-within:ring-slate-500/30 transition-all">
-        <Search size={14} className="text-slate-500" />
+      <div className="mx-3 mb-2 flex items-center gap-2 rounded-md border border-orange-200 bg-white px-3 py-2 focus-within:ring-2 focus-within:ring-yellow-400/50 focus-within:border-yellow-400 transition-all">
+        <Search size={14} className="text-orange-400" />
         <input
-          className="w-full border-none bg-transparent text-sm text-slate-200 outline-none placeholder:text-slate-600"
+          className="w-full border-none bg-transparent text-sm text-stone-800 outline-none placeholder:text-stone-400"
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search blocks..."
           value={query}
         />
         {query && (
-          <span className="text-[9px] text-slate-500 shrink-0">{totalFiltered}</span>
+          <span className="text-[9px] text-stone-500 shrink-0">{totalFiltered}</span>
         )}
       </div>
 
       {/* Categories */}
-      <div className="space-y-2 overflow-auto px-3 pb-3">
+      <div className="space-y-2 overflow-y-auto overflow-x-hidden px-3 pb-3">
         {Object.entries(grouped).map(([category, blocks]) => (
           <BlockCategorySection key={category} category={category} blocks={blocks} />
         ))}
         {totalFiltered === 0 && (
           <div className="flex flex-col items-center gap-2 py-8 text-center">
-            <Zap size={20} className="text-slate-600" />
-            <p className="text-xs text-slate-500">No blocks match "{query}"</p>
+            <Zap size={20} className="text-stone-400" />
+            <p className="text-xs text-stone-500">No blocks match "{query}"</p>
           </div>
         )}
       </div>

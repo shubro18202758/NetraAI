@@ -11,7 +11,7 @@ export function WorkbenchMiniMap() {
       if (node.data?.category) {
         return getCategoryColor(node.data.category);
       }
-      return "#22d3ee";
+      return "#f5a050";
     },
     [],
   );

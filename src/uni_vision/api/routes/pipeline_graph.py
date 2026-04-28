@@ -127,6 +127,10 @@ def _get_engine(request: Request):
     return eng
 
 
+def _is_runtime_ai_block(block_type: str, category: str = "") -> bool:
+    return block_type.startswith("ai.") or block_type.startswith("ai-") or category == "AI"
+
+
 # ── Block palette routes ──────────────────────────────────────────
 
 
@@ -154,6 +158,15 @@ async def list_port_types(request: Request):
 @router.post("/blocks", status_code=201)
 async def register_block(defn: BlockDefinitionModel, request: Request):
     """Register a custom block at runtime."""
+    if _is_runtime_ai_block(defn.type, defn.category):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Runtime AI blocks are disabled. Use the workflow composer for design-time reasoning "
+                "and the post-detection analysis APIs for swarm-generated summaries."
+            ),
+        )
+
     registry = _get_registry(request)
     block_dict = defn.model_dump()
     registry.register_block(block_dict)
@@ -181,7 +194,7 @@ async def deploy_graph(graph: ProjectGraphModel, request: Request):
         if defn:
             block["backend_handler"] = defn.get("backend_handler", "")
 
-    issues = engine.load_graph(graph_dict)
+    issues = engine.load_graph(graph_dict, registry)
 
     has_errors = any(i.get("level") == "error" for i in issues)
     return DeployResponse(
@@ -219,6 +232,8 @@ async def validate_graph_endpoint(graph: ProjectGraphModel, request: Request):
         validate_graph,
     )
 
+    registry = _get_registry(request)
+
     nodes = [
         GraphNode(
             id=b.id,
@@ -240,7 +255,7 @@ async def validate_graph_endpoint(graph: ProjectGraphModel, request: Request):
         for c in graph.connections
     ]
 
-    issues = validate_graph(nodes, edges)
+    issues = validate_graph(nodes, edges, registry)
     return [ValidationIssueModel(**i) for i in issues]
 
 
@@ -250,7 +265,6 @@ async def validate_graph_endpoint(graph: ProjectGraphModel, request: Request):
 class ModelStateResponse(BaseModel):
     phase: str
     active_model: str
-    navarasa_loaded: bool
     primary_loaded: bool
 
 
@@ -258,43 +272,37 @@ class ActivateModelRequest(BaseModel):
     phase: str = Field(..., pattern=r"^(pre_launch|post_launch)$")
 
 
-def _get_model_router(request: Request):
-    router_inst = getattr(request.app.state, "model_router", None)
-    if router_inst is None:
-        raise HTTPException(status_code=503, detail="Model router not initialised")
-    return router_inst
+def _get_active_model(request: Request) -> str:
+    """Return the active local-LLM label from the Ollama config."""
+    config = getattr(request.app.state, "config", None)
+    ollama_cfg = getattr(config, "ollama", None)
+    model = getattr(ollama_cfg, "model", None) or "qwen3.5:9b-q4_K_M"
+    return f"Qwen 3.5 · {model}"
 
 
 @router.get("/model-state", response_model=ModelStateResponse)
 async def get_model_state(request: Request):
-    """Return the current Ollama model routing state."""
-    mr = _get_model_router(request)
-    state = mr.get_state()
+    """Return the current swarm-intelligence routing state."""
+    model_name = _get_active_model(request)
+    pipeline = getattr(request.app.state, "pipeline", None)
     return ModelStateResponse(
-        phase=state.phase.value,
-        active_model=state.active_model,
-        navarasa_loaded=state.navarasa_loaded,
-        primary_loaded=state.primary_loaded,
+        phase="post_launch" if pipeline is not None else "pre_launch",
+        active_model=model_name,
+        primary_loaded=True,
     )
 
 
 @router.post("/activate-model", response_model=ModelStateResponse)
 async def activate_model(body: ActivateModelRequest, request: Request):
-    """Switch the active Ollama model phase.
+    """Switch the active swarm-intelligence phase.
 
-    - ``pre_launch``: Activate primary model for design (pre-launch).
-    - ``post_launch``: Activate primary model for pipeline processing.
+    - ``pre_launch``: Activate swarm for design (pre-launch).
+    - ``post_launch``: Activate swarm for pipeline processing.
     """
-    mr = _get_model_router(request)
-
-    if body.phase == "pre_launch":
-        state = await mr.activate_navarasa()
-    else:
-        state = await mr.activate_primary()
-
+    model_name = _get_active_model(request)
+    pipeline = getattr(request.app.state, "pipeline", None)
     return ModelStateResponse(
-        phase=state.phase.value,
-        active_model=state.active_model,
-        navarasa_loaded=state.navarasa_loaded,
-        primary_loaded=state.primary_loaded,
+        phase=body.phase,
+        active_model=model_name,
+        primary_loaded=True,
     )

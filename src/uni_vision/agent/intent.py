@@ -30,7 +30,6 @@ class QueryIntent(str, Enum):
     CONFIG = "config"  # Configuration viewing / adjustment
     KNOWLEDGE = "knowledge"  # Knowledge base / learning / feedback
     DIAGNOSTICS = "diagnostics"  # Troubleshooting / self-heal
-    WORKFLOW_DESIGN = "workflow_design"  # NL → pipeline workflow design
     GENERAL = "general"  # Catch-all / conversational
 
 
@@ -101,20 +100,6 @@ _PATTERNS: dict[QueryIntent, list[re.Pattern[str]]] = {
         re.compile(r"\b(slow|latency|timeout|bottleneck)\b", re.I),
         re.compile(r"\b(ocr|recognition).*(bad|poor|fail|issue)\b", re.I),
     ],
-    QueryIntent.WORKFLOW_DESIGN: [
-        re.compile(r"\b(design|create|build|make|generate|setup|set\s*up).*(workflow|pipeline|flow)\b", re.I),
-        re.compile(r"\b(workflow|pipeline).*(design|create|build|make|generate)\b", re.I),
-        re.compile(r"\bI\s+want.*(pipeline|workflow|detection)\b", re.I),
-        re.compile(r"\b(auto|automat).*(pipeline|workflow|build|design)\b", re.I),
-        re.compile(r"\b(connect|wire|chain|link).*(blocks?|nodes?|stages?)\b", re.I),
-        re.compile(r"\bmake\s+me.*(pipeline|workflow|system|setup)\b", re.I),
-        # Multilingual triggers (Devanagari / Telugu / Tamil / Kannada / Bengali)
-        re.compile(r"\u092A\u093E\u0907\u092A\u0932\u093E\u0907\u0928", re.I),  # पाइपलाइन (Hindi)
-        re.compile(r"\u0935\u0930\u094D\u0915\u092B\u094D\u0932\u094B", re.I),  # वर्कफ्लो (Hindi)
-        re.compile(r"\u0C2A\u0C48\u0C2A\u0C4D\u200C\u0C32\u0C48\u0C28\u0C4D", re.I),  # పైప్‌లైన్ (Telugu)
-        re.compile(r"\u0BAA\u0BC8\u0BAA\u0BCD\u0BB2\u0BC8\u0BA9\u0BCD", re.I),  # பைப்லைன் (Tamil)
-        re.compile(r"\u09AA\u09BE\u0987\u09AA\u09B2\u09BE\u0987\u09A8", re.I),  # পাইপলাইন (Bengali)
-    ],
 }
 
 _TOOL_SUGGESTIONS: dict[QueryIntent, list[str]] = {
@@ -157,12 +142,6 @@ _TOOL_SUGGESTIONS: dict[QueryIntent, list[str]] = {
         "diagnose_camera",
         "reset_circuit_breaker",
     ],
-    QueryIntent.WORKFLOW_DESIGN: [
-        "design_workflow_from_nl",
-        "list_available_blocks",
-        "validate_pipeline_graph",
-        "deploy_pipeline_graph",
-    ],
     QueryIntent.GENERAL: [],
 }
 
@@ -190,11 +169,7 @@ _CONTEXT_HINTS: dict[QueryIntent, list[str]] = {
         "Prioritise identifying the root cause before suggesting fixes.",
         "Check circuit breaker state and OCR strategy stats.",
     ],
-    QueryIntent.WORKFLOW_DESIGN: [
-        "The user wants to design a pipeline workflow from natural language.",
-        "Enter autonomous agentic mode — design the full pipeline.",
-        "Use the WorkflowDesigner to translate NL → block-node graph.",
-    ],
+
 }
 
 

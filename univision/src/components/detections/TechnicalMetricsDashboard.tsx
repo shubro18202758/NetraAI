@@ -27,11 +27,11 @@ interface Props {
 /* ── Palette ──────────────────────────────────────────────────── */
 
 const SEVERITY_BADGE: Record<string, string> = {
-  low: "text-emerald-400 bg-emerald-950/40 border-emerald-800/40",
-  medium: "text-amber-400 bg-amber-950/40 border-amber-800/40",
-  high: "text-orange-400 bg-orange-950/40 border-orange-800/40",
+  low: "text-amber-600 bg-amber-100/40 border-amber-800/40",
+  medium: "text-amber-600 bg-amber-100/40 border-amber-800/40",
+  high: "text-orange-600 bg-orange-100/40 border-orange-200/40",
   critical: "text-rose-400 bg-rose-950/40 border-rose-800/40",
-  unknown: "text-slate-400 bg-slate-800/40 border-slate-700",
+  unknown: "text-stone-400 bg-orange-100/40 border-orange-200",
 };
 
 /* ── Helper components ────────────────────────────────────────── */
@@ -39,41 +39,41 @@ const SEVERITY_BADGE: Record<string, string> = {
 function SectionHeader({ icon: Icon, title }: { icon: typeof Cpu; title: string }) {
   return (
     <div className="flex items-center gap-2 mb-3">
-      <Icon size={14} className="text-cyan-400" />
-      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300">{title}</h4>
+      <Icon size={14} className="text-yellow-600" />
+      <h4 className="text-xs font-bold uppercase tracking-wider text-stone-700">{title}</h4>
     </div>
   );
 }
 
 function MetricRow({ label, value, mono }: { label: string; value: string | number; mono?: boolean }) {
   return (
-    <div className="flex items-center justify-between py-1.5 border-b border-slate-700/20 last:border-0">
-      <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">{label}</span>
-      <span className={clsx("text-xs text-slate-200", mono && "font-mono")}>{String(value)}</span>
+    <div className="flex items-center justify-between py-1.5 border-b border-orange-200 last:border-0">
+      <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500">{label}</span>
+      <span className={clsx("text-xs text-stone-800", mono && "font-mono")}>{String(value)}</span>
     </div>
   );
 }
 
 function MetricCard({ label, value, sub, color }: { label: string; value: string | number; sub?: string; color?: string }) {
   return (
-    <div className="rounded-lg border border-slate-700/40 bg-[#111e36]/70 p-3 flex flex-col gap-0.5">
-      <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500">{label}</span>
-      <span className={clsx("text-lg font-bold tabular-nums", color ?? "text-slate-100")}>{String(value)}</span>
-      {sub && <span className="text-[10px] text-slate-500">{sub}</span>}
+    <div className="rounded-lg border border-orange-200 bg-white/70 p-3 flex flex-col gap-0.5">
+      <span className="text-[9px] font-bold uppercase tracking-wider text-stone-500">{label}</span>
+      <span className={clsx("text-lg font-bold tabular-nums", color ?? "text-stone-900")}>{String(value)}</span>
+      {sub && <span className="text-[10px] text-stone-500">{sub}</span>}
     </div>
   );
 }
 
 function VramBar({ used, total }: { used: number; total: number }) {
   const pct = Math.min(100, (used / total) * 100);
-  const barColor = pct > 85 ? "bg-rose-500" : pct > 70 ? "bg-amber-500" : "bg-cyan-500";
+  const barColor = pct > 85 ? "bg-rose-500" : pct > 70 ? "bg-amber-500" : "bg-yellow-500";
   return (
     <div className="mt-2">
-      <div className="flex items-center justify-between text-[10px] text-slate-500 mb-1">
+      <div className="flex items-center justify-between text-[10px] text-stone-500 mb-1">
         <span>VRAM Utilisation</span>
-        <span className="font-mono text-slate-300">{used} / {total} MB ({pct.toFixed(0)}%)</span>
+        <span className="font-mono text-stone-700">{used} / {total} MB ({pct.toFixed(0)}%)</span>
       </div>
-      <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
+      <div className="h-2 rounded-full bg-orange-50 overflow-hidden">
         <div className={clsx("h-full rounded-full transition-all", barColor)} style={{ width: `${pct}%` }} />
       </div>
     </div>
@@ -82,16 +82,16 @@ function VramBar({ used, total }: { used: number; total: number }) {
 
 function BottleneckCard({ b }: { b: TechnicalBottleneck }) {
   return (
-    <div className="rounded-lg border border-amber-800/30 bg-amber-950/15 p-3">
+    <div className="rounded-lg border border-amber-800/30 bg-amber-100/15 p-3">
       <div className="flex items-center gap-2 mb-1">
-        <AlertTriangle size={11} className="text-amber-400" />
-        <span className="text-xs font-bold text-slate-200">{b.component}</span>
-        <span className="rounded-full border border-slate-700 bg-slate-800/50 px-1.5 py-0.5 text-[9px] font-bold uppercase text-slate-400">
+        <AlertTriangle size={11} className="text-amber-600" />
+        <span className="text-xs font-bold text-stone-800">{b.component}</span>
+        <span className="rounded-full border border-orange-200 bg-orange-100/50 px-1.5 py-0.5 text-[9px] font-bold uppercase text-stone-400">
           {b.type}
         </span>
       </div>
-      <p className="text-[11px] text-slate-400 mb-1">{b.description}</p>
-      <p className="text-[10px] text-cyan-400/80 flex items-center gap-1">
+      <p className="text-[11px] text-stone-400 mb-1">{b.description}</p>
+      <p className="text-[10px] text-yellow-600/80 flex items-center gap-1">
         <CheckCircle2 size={9} /> {b.mitigation}
       </p>
     </div>
@@ -119,8 +119,8 @@ export function TechnicalMetricsDashboard({ detectionId, context }: Props) {
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-16 gap-3">
-        <Activity size={24} className="text-cyan-400 animate-pulse" />
-        <p className="text-xs text-slate-500">Loading technical metrics…</p>
+        <Activity size={24} className="text-yellow-600 animate-pulse" />
+        <p className="text-xs text-stone-500">Loading technical metrics…</p>
       </div>
     );
   }
@@ -146,7 +146,7 @@ export function TechnicalMetricsDashboard({ detectionId, context }: Props) {
     <div className="space-y-6">
       {/* ── Header badges ── */}
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="rounded-full border border-cyan-800/40 bg-cyan-950/30 px-2.5 py-0.5 text-[10px] font-bold uppercase text-cyan-400">
+        <span className="rounded-full border border-yellow-800/40 bg-yellow-950/30 px-2.5 py-0.5 text-[10px] font-bold uppercase text-yellow-600">
           {data.anomaly_type}
         </span>
         <span className={clsx("rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase", SEVERITY_BADGE[data.anomaly_severity] ?? SEVERITY_BADGE.unknown)}>
@@ -160,10 +160,10 @@ export function TechnicalMetricsDashboard({ detectionId, context }: Props) {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
           <MetricCard label="Model" value={String(inf.model_name ?? "—")} sub={String(inf.model_family ?? "")} />
           <MetricCard label="Quantization" value={String(inf.quantization ?? "—")} sub={String(inf.model_size ?? "")} />
-          <MetricCard label="Inference Time" value={`${inf.inference_time_ms ?? 0}ms`} color="text-cyan-400" />
-          <MetricCard label="Tokens/sec" value={String(inf.tokens_per_second_est ?? "—")} color="text-emerald-400" />
+          <MetricCard label="Inference Time" value={`${inf.inference_time_ms ?? 0}ms`} color="text-yellow-600" />
+          <MetricCard label="Tokens/sec" value={String(inf.tokens_per_second_est ?? "—")} color="text-amber-600" />
         </div>
-        <div className="rounded-lg border border-slate-700/40 bg-[#0f1b2f] p-3">
+        <div className="rounded-lg border border-orange-200 bg-orange-100 p-3">
           <MetricRow label="Context Window" value={`${inf.context_window ?? 0} tokens`} mono />
           <MetricRow label="Max Output" value={`${inf.max_output_tokens ?? 0} tokens`} mono />
           <MetricRow label="Temperature" value={String(inf.temperature ?? "—")} mono />
@@ -178,12 +178,12 @@ export function TechnicalMetricsDashboard({ detectionId, context }: Props) {
       <section>
         <SectionHeader icon={Gauge} title="Accuracy & Detection Metrics" />
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
-          <MetricCard label="Confidence" value={String(acc.confidence_pct ?? "—")} color="text-emerald-400" />
-          <MetricCard label="Precision (est)" value={String(acc.detection_precision_est ?? "—")} color="text-blue-400" />
+          <MetricCard label="Confidence" value={String(acc.confidence_pct ?? "—")} color="text-amber-600" />
+          <MetricCard label="Precision (est)" value={String(acc.detection_precision_est ?? "—")} color="text-orange-600" />
           <MetricCard label="Recall (est)" value={String(acc.detection_recall_est ?? "—")} color="text-purple-400" />
-          <MetricCard label="F1 Score" value={String(acc.f1_score_est ?? "—")} color="text-amber-400" />
+          <MetricCard label="F1 Score" value={String(acc.f1_score_est ?? "—")} color="text-amber-600" />
         </div>
-        <div className="rounded-lg border border-slate-700/40 bg-[#0f1b2f] p-3">
+        <div className="rounded-lg border border-orange-200 bg-orange-100 p-3">
           <MetricRow label="Validation Status" value={String(acc.validation_status ?? "—")} />
           <MetricRow label="Risk Level" value={String(acc.risk_level ?? "—")} />
           <MetricRow label="False Positive Est" value={String(acc.false_positive_estimate ?? "—")} mono />
@@ -194,11 +194,11 @@ export function TechnicalMetricsDashboard({ detectionId, context }: Props) {
       <section>
         <SectionHeader icon={BarChart3} title="Pipeline Performance" />
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3">
-          <MetricCard label="Total Latency" value={`${pip.total_pipeline_latency_ms ?? 0}ms`} color="text-cyan-400" />
-          <MetricCard label="LLM Inference" value={`${pip.llm_inference_latency_ms ?? 0}ms`} color="text-amber-400" sub="Dominant cost" />
-          <MetricCard label="Throughput" value={`${pip.throughput_fps ?? 0} FPS`} color="text-emerald-400" />
+          <MetricCard label="Total Latency" value={`${pip.total_pipeline_latency_ms ?? 0}ms`} color="text-yellow-600" />
+          <MetricCard label="LLM Inference" value={`${pip.llm_inference_latency_ms ?? 0}ms`} color="text-amber-600" sub="Dominant cost" />
+          <MetricCard label="Throughput" value={`${pip.throughput_fps ?? 0} FPS`} color="text-amber-600" />
         </div>
-        <div className="rounded-lg border border-slate-700/40 bg-[#0f1b2f] p-3">
+        <div className="rounded-lg border border-orange-200 bg-orange-100 p-3">
           <MetricRow label="Detection Latency" value={`${pip.detection_latency_ms ?? 0}ms`} mono />
           <MetricRow label="Preprocessing" value={`${pip.preprocessing_latency_ms ?? 0}ms`} mono />
           <MetricRow label="Postprocessing" value={`${pip.postprocessing_latency_ms ?? 0}ms`} mono />
@@ -208,9 +208,9 @@ export function TechnicalMetricsDashboard({ detectionId, context }: Props) {
         {/* Pipeline stages */}
         {Array.isArray(pip.pipeline_stages) && (
           <div className="flex items-center gap-1 mt-3 flex-wrap">
-            <Layers size={11} className="text-slate-500" />
+            <Layers size={11} className="text-stone-500" />
             {(pip.pipeline_stages as string[]).map((s, i) => (
-              <span key={i} className="rounded border border-slate-700/40 bg-slate-800/50 px-1.5 py-0.5 text-[9px] font-mono text-slate-400">
+              <span key={i} className="rounded border border-orange-200 bg-orange-100/50 px-1.5 py-0.5 text-[9px] font-mono text-stone-400">
                 {s}
               </span>
             ))}
@@ -227,10 +227,10 @@ export function TechnicalMetricsDashboard({ detectionId, context }: Props) {
           <MetricCard
             label="Headroom"
             value={`${hw.gpu_vram_headroom_mb ?? 0} MB`}
-            color={Number(hw.gpu_vram_headroom_mb ?? 0) < 1024 ? "text-amber-400" : "text-emerald-400"}
+            color={Number(hw.gpu_vram_headroom_mb ?? 0) < 1024 ? "text-amber-600" : "text-amber-600"}
           />
         </div>
-        <div className="rounded-lg border border-slate-700/40 bg-[#0f1b2f] p-3">
+        <div className="rounded-lg border border-orange-200 bg-orange-100 p-3">
           <VramBar used={Number(hw.gpu_vram_allocated_mb ?? 0)} total={Number(hw.gpu_vram_total_mb ?? 8192)} />
           <div className="grid grid-cols-2 gap-x-4 mt-3">
             <MetricRow label="Weights" value={`${hw.vram_budget_weights_mb ?? 0} MB`} mono />
@@ -238,7 +238,7 @@ export function TechnicalMetricsDashboard({ detectionId, context }: Props) {
             <MetricRow label="Vision" value={`${hw.vram_budget_vision_mb ?? 0} MB`} mono />
             <MetricRow label="System" value={`${hw.vram_budget_system_mb ?? 0} MB`} mono />
           </div>
-          <div className="mt-3 pt-2 border-t border-slate-700/20">
+          <div className="mt-3 pt-2 border-t border-orange-200">
             <MetricRow label="CPU Arch" value={String(hw.cpu_architecture ?? "—")} />
             <MetricRow label="OS" value={String(hw.os_platform ?? "—")} />
             <MetricRow label="Python" value={String(hw.python_version ?? "—")} mono />
@@ -249,7 +249,7 @@ export function TechnicalMetricsDashboard({ detectionId, context }: Props) {
       {/* ── Libraries & Dependencies ── */}
       <section>
         <SectionHeader icon={Package} title="Libraries & Dependencies" />
-        <div className="rounded-lg border border-slate-700/40 bg-[#0f1b2f] p-3">
+        <div className="rounded-lg border border-orange-200 bg-orange-100 p-3">
           {Object.entries(libs).map(([key, val]) => (
             <MetricRow key={key} label={key.replace(/_/g, " ")} value={val} />
           ))}
@@ -259,7 +259,7 @@ export function TechnicalMetricsDashboard({ detectionId, context }: Props) {
       {/* ── Media Constraints ── */}
       <section>
         <SectionHeader icon={Film} title="Media Constraints" />
-        <div className="rounded-lg border border-slate-700/40 bg-[#0f1b2f] p-3">
+        <div className="rounded-lg border border-orange-200 bg-orange-100 p-3">
           <MetricRow label="Formats" value={Array.isArray(media.supported_formats) ? (media.supported_formats as string[]).join(", ") : "—"} />
           <MetricRow label="Max Resolution" value={String(media.max_resolution ?? "—")} />
           <MetricRow label="Target FPS" value={String(media.target_fps ?? "—")} mono />

@@ -1,0 +1,19 @@
+{
+  "requirements": [
+    "Ingest real-time video streams from IP cameras supporting RTSP/ONVIF with configurable frame rate and resolution thresholds.",
+    "Implement hardware-accelerated frame preprocessing including denoising, contrast enhancement, and adaptive histogram equalization to handle low-light fire scenarios.",
+    "Deploy a rule-based color-space segmentation module (HSV/YCrCb) to isolate red/orange spectral signatures while suppressing skin tones and rust artifacts.",
+    "Integrate a motion-difference analysis stage to distinguish dynamic fire flicker from static heat sources or stationary objects.",
+    "Apply a temporal smoothing filter to reduce false positives caused by transient lighting changes or sensor noise.",
+    "Execute a geometric validation rule to ensure detected fire blobs maintain aspect ratios and sizes consistent with known fire propagation physics.",
+    "Implement a region-of-interest (ROI) masking mechanism to exclude non-critical areas (e.g., traffic lanes, decorative lighting) from detection logic.",
+    "Integrate a lightweight OCR module to read fire alarm panel status or hazard signage within the detected frame context.",
+    "Activate a multi-stage tracking algorithm to maintain object identity across frames and predict fire spread trajectory.",
+    "Enforce deterministic post-processing rules to generate standardized alert payloads (JSON) with confidence scores and bounding box coordinates.",
+    "Route high-confidence fire alerts to the Security Operations Centre (SOC) via redundant channels (SMS, Email, SIP) with escalating severity levels.",
+    "Automatically trigger local recording policies to capture high-resolution footage of the event window (pre-trigger and post-trigger) for forensic analysis.",
+    "Log all detection events, false positives, and system health metrics to a centralized SIEM with immutable audit trails for compliance.",
+    "Execute privacy-compliant face-blurring and PII-redaction rules on non-fire regions before storing or transmitting video frames.",
+    "Maintain a rule-based decision graph that ensures deterministic behavior during live video processing, reserving LLM integration solely for post-event incident report generation."
+  ]
+}

@@ -148,7 +148,7 @@ class TestHealthStatus:
         hs = HealthStatus(
             healthy=True,
             gpu_available=True,
-            ollama_reachable=True,
+            swarm_healthy=True,
             database_connected=True,
             streams_connected=2,
             streams_total=3,

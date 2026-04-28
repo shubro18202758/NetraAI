@@ -11,17 +11,17 @@ const iconMap: Record<ToastType, typeof CheckCircle> = {
 };
 
 const colorMap: Record<ToastType, string> = {
-  success: "border-emerald-300 bg-emerald-50 text-emerald-800",
+  success: "border-amber-300 bg-amber-50 text-amber-800",
   error: "border-rose-300 bg-rose-50 text-rose-800",
   warning: "border-amber-300 bg-amber-50 text-amber-800",
-  info: "border-blue-300 bg-blue-50 text-blue-800",
+  info: "border-orange-300 bg-orange-50 text-orange-800",
 };
 
 const iconColor: Record<ToastType, string> = {
-  success: "text-emerald-500",
+  success: "text-amber-500",
   error: "text-rose-500",
   warning: "text-amber-500",
-  info: "text-blue-500",
+  info: "text-orange-500",
 };
 
 export function ToastContainer() {

@@ -7,8 +7,9 @@ Manager decides:
   * When to unload entirely (free memory)
   * LRU eviction when VRAM is tight
 
-The Ollama server (Gemma 4 E2B Q4_K_M) takes ~5.0 GiB.  That
-leaves ~3.0 GiB for all other components.  The lifecycle manager
+The primary Ollama server (Qwen 3.5) takes ~7.0 GiB at peak.
+That leaves ~1.2 GiB for GPU-resident CV components in the conservative
+reservation model.  The lifecycle manager
 keeps a running tally and enforces the budget.
 
 Integrates with ``GPUProfiler`` (when available) for real VRAM
@@ -60,7 +61,7 @@ class LifecycleManager:
         registry: ComponentRegistry,
         *,
         vram_total_mb: int = 8192,
-        vram_reserved_mb: int = 5800,
+        vram_reserved_mb: int = 7000,
         device: str = "cuda:0",
         gpu_profiler: GPUProfiler | None = None,
         load_timeout: int = _LOAD_TIMEOUT_SECONDS,

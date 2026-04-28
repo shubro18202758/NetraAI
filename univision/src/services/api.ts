@@ -4,6 +4,11 @@ import type {
   AgentAuditEntry,
   AgentMonitorData,
   AgentStatus,
+  AssistantChatRequest,
+  AssistantChatResponse,
+  AutonomousResultResponse,
+  AutonomousStartRequest,
+  AutonomousStartResponse,
   CameraSource,
   CameraSourceInput,
   ChatRequest,
@@ -154,11 +159,117 @@ export function fetchAgentStatus(): Promise<AgentStatus> {
   return request<AgentStatus>("/api/agent/status");
 }
 
+/** SSE streaming chat — yields parsed event objects. */
+export async function* streamAgentChat(
+  message: string,
+  sessionId?: string,
+): AsyncGenerator<{ event: string; data: Record<string, unknown> }> {
+  const res = await fetch("/api/agent/chat/stream", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message, session_id: sessionId }),
+  });
+
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new ApiError(res.status, body || res.statusText);
+  }
+
+  const reader = res.body?.getReader();
+  if (!reader) return;
+
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const parts = buffer.split("\n\n");
+    buffer = parts.pop() ?? "";
+
+    for (const part of parts) {
+      const lines = part.split("\n");
+      let eventType = "message";
+      let data = "";
+      for (const line of lines) {
+        if (line.startsWith("event: ")) eventType = line.slice(7);
+        else if (line.startsWith("data: ")) data = line.slice(6);
+      }
+      if (data) {
+        try {
+          yield { event: eventType, data: JSON.parse(data) };
+        } catch {
+          /* skip malformed events */
+        }
+      }
+    }
+  }
+}
+
 export function submitFeedback(body: FeedbackRequest): Promise<FeedbackResponse> {
   return request<FeedbackResponse>("/api/agent/feedback", {
     method: "POST",
     body: JSON.stringify(body),
   });
+}
+
+// ── Landing-page Assistant (Gemini) ──────────────────────────────
+
+export function sendAssistantChat(
+  body: AssistantChatRequest,
+): Promise<AssistantChatResponse> {
+  return request<AssistantChatResponse>("/api/assistant/chat", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+/** SSE streaming for the Gemini-powered assistant. */
+export async function* streamAssistantChat(
+  body: AssistantChatRequest,
+): AsyncGenerator<{ event: string; data: Record<string, unknown> }> {
+  const res = await fetch("/api/assistant/chat/stream", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new ApiError(res.status, text || res.statusText);
+  }
+
+  const reader = res.body?.getReader();
+  if (!reader) return;
+
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const parts = buffer.split("\n\n");
+    buffer = parts.pop() ?? "";
+    for (const part of parts) {
+      const lines = part.split("\n");
+      let eventType = "message";
+      let data = "";
+      for (const line of lines) {
+        if (line.startsWith("event: ")) eventType = line.slice(7);
+        else if (line.startsWith("data: ")) data = line.slice(6);
+      }
+      if (data) {
+        try {
+          yield { event: eventType, data: JSON.parse(data) };
+        } catch {
+          /* skip malformed */
+        }
+      }
+    }
+  }
 }
 
 export function fetchAgentSessions(): Promise<{ sessions: SessionSummary[]; total: number }> {
@@ -175,6 +286,111 @@ export function fetchAgentMonitor(): Promise<AgentMonitorData> {
 
 export function fetchAgentAudit(): Promise<AgentAuditEntry[]> {
   return request<AgentAuditEntry[]>("/api/agent/audit");
+}
+
+// ── Workflow Compose ─────────────────────────────────────────────
+
+export interface ComposeBlock {
+  type: string;
+  id: string;
+  config: Record<string, unknown>;
+}
+
+export interface ComposeConnection {
+  from_block: string;
+  from_port: string;
+  to_block: string;
+  to_port: string;
+}
+
+export interface ComposeResponse {
+  name: string;
+  description: string;
+  blocks: ComposeBlock[];
+  connections: ComposeConnection[];
+  validation_errors: string[];
+  success: boolean;
+}
+
+export function composeWorkflow(description: string): Promise<ComposeResponse> {
+  return request<ComposeResponse>("/api/agent/compose", {
+    method: "POST",
+    body: JSON.stringify({ description }),
+  });
+}
+
+/** SSE streaming agentic compose — yields parsed phase events. */
+export async function* streamComposeWorkflow(
+  description: string,
+): AsyncGenerator<{ event: string; data: Record<string, unknown> }> {
+  const res = await fetch("/api/agent/compose/stream", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ description }),
+  });
+
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new ApiError(res.status, body || res.statusText);
+  }
+
+  yield* _readSSE(res);
+}
+
+/** SSE streaming workflow refinement — yields parsed phase events. */
+export async function* streamRefineWorkflow(
+  instruction: string,
+  existingWorkflow: Record<string, unknown>,
+): AsyncGenerator<{ event: string; data: Record<string, unknown> }> {
+  const res = await fetch("/api/agent/compose/refine", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ instruction, existing_workflow: existingWorkflow }),
+  });
+
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new ApiError(res.status, body || res.statusText);
+  }
+
+  yield* _readSSE(res);
+}
+
+/** Shared SSE reader used by all streaming endpoints. */
+async function* _readSSE(
+  res: Response,
+): AsyncGenerator<{ event: string; data: Record<string, unknown> }> {
+  const reader = res.body?.getReader();
+  if (!reader) return;
+
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const parts = buffer.split("\n\n");
+    buffer = parts.pop() ?? "";
+
+    for (const part of parts) {
+      const lines = part.split("\n");
+      let eventType = "message";
+      let data = "";
+      for (const line of lines) {
+        if (line.startsWith("event: ")) eventType = line.slice(7);
+        else if (line.startsWith("data: ")) data = line.slice(6);
+      }
+      if (data) {
+        try {
+          yield { event: eventType, data: JSON.parse(data) };
+        } catch {
+          /* skip malformed events */
+        }
+      }
+    }
+  }
 }
 
 // ── Pipeline Graph / Block Registry ──────────────────────────────
@@ -220,23 +436,11 @@ export function registerCustomBlock(block: BlockDefinition): Promise<{ registere
   });
 }
 
-// ── Workflow Design ──────────────────────────────────────────────
-
-import type { DesignWorkflowRequest, DesignWorkflowResponse } from "../types/api";
-
-export function designWorkflow(body: DesignWorkflowRequest): Promise<DesignWorkflowResponse> {
-  return request<DesignWorkflowResponse>("/api/agent/design-workflow", {
-    method: "POST",
-    body: JSON.stringify(body),
-  });
-}
-
-// ── Model Routing (VRAM-exclusive Ollama swap) ───────────────────
+// ── Model Routing ────────────────────────────────────────────────
 
 export interface ModelStateResponse {
   phase: string;
   active_model: string | null;
-  navarasa_loaded: boolean;
   primary_loaded: boolean;
 }
 
@@ -389,4 +593,20 @@ export function fetchDatabricksHealth(): Promise<Record<string, unknown>> {
   return request<Record<string, unknown>>("/api/databricks/health");
 }
 
-export { ApiError };
+// ── Autonomous Pipeline ──────────────────────────────────────────
+
+export function startAutonomousPipeline(
+  body: AutonomousStartRequest,
+): Promise<AutonomousStartResponse> {
+  return request<AutonomousStartResponse>("/pipeline/autonomous", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export function fetchAutonomousResult(
+  jobId: string,
+): Promise<AutonomousResultResponse> {
+  return request<AutonomousResultResponse>(`/pipeline/autonomous/${jobId}`);
+}
+

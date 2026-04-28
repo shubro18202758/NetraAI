@@ -77,28 +77,28 @@ export function CameraManager() {
     <div className="flex h-full flex-col gap-3 p-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Camera size={14} className="text-slate-400" />
-          <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">
+          <Camera size={14} className="text-stone-400" />
+          <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-stone-400">
             Camera Sources
           </span>
         </div>
         <div className="flex gap-1">
-          <button onClick={fetch_} className="rounded p-1 hover:bg-slate-800" title="Refresh">
-            <RefreshCw size={12} className={clsx("text-slate-400", loading && "animate-spin")} />
+          <button onClick={fetch_} className="rounded p-1 hover:bg-orange-50" title="Refresh">
+            <RefreshCw size={12} className={clsx("text-stone-400", loading && "animate-spin")} />
           </button>
-          <button onClick={() => setShowForm(!showForm)} className="rounded p-1 hover:bg-slate-800" title="Add camera">
-            <Plus size={12} className="text-slate-400" />
+          <button onClick={() => setShowForm(!showForm)} className="rounded p-1 hover:bg-orange-50" title="Add camera">
+            <Plus size={12} className="text-stone-400" />
           </button>
         </div>
       </div>
 
       {/* Tabs: Cameras | Upload Video */}
-      <div className="flex border-b border-slate-700/40">
+      <div className="flex border-b border-orange-200">
         <button
           onClick={() => setTab("cameras")}
           className={clsx(
             "flex-1 py-1.5 text-[10px] font-bold uppercase tracking-wider transition-colors",
-            tab === "cameras" ? "border-b-2 border-cyan-500 text-cyan-400" : "text-slate-500 hover:text-slate-300",
+            tab === "cameras" ? "border-b-2 border-yellow-500 text-yellow-600" : "text-stone-500 hover:text-stone-700",
           )}
         >
           <span className="flex items-center justify-center gap-1"><Wifi size={10} /> Live</span>
@@ -107,7 +107,7 @@ export function CameraManager() {
           onClick={() => setTab("upload")}
           className={clsx(
             "flex-1 py-1.5 text-[10px] font-bold uppercase tracking-wider transition-colors",
-            tab === "upload" ? "border-b-2 border-violet-500 text-violet-400" : "text-slate-500 hover:text-slate-300",
+            tab === "upload" ? "border-b-2 border-orange-500 text-orange-600" : "text-stone-500 hover:text-stone-700",
           )}
         >
           <span className="flex items-center justify-center gap-1"><Upload size={10} /> Upload</span>
@@ -123,25 +123,25 @@ export function CameraManager() {
         <>
           {/* Add form */}
           {showForm && (
-            <form onSubmit={handleSubmit} className="space-y-2 rounded-md border border-slate-700/30 bg-slate-800/20 p-3">
+            <form onSubmit={handleSubmit} className="space-y-2 rounded-md border border-orange-200 bg-orange-50 p-3">
               <input
                 value={form.camera_id}
                 onChange={(e) => setForm({ ...form, camera_id: e.target.value })}
                 placeholder="Camera ID (e.g., cam-front-01)"
-                className="w-full rounded border border-slate-700/50 bg-[#0a1628] px-2 py-1 text-[11px] text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-slate-500"
+                className="w-full rounded border border-orange-200 bg-orange-50 px-2 py-1 text-[11px] text-stone-800 placeholder:text-stone-400 focus:outline-none focus:border-orange-300"
               />
               <input
                 value={form.source_url}
                 onChange={(e) => setForm({ ...form, source_url: e.target.value })}
                 placeholder="RTSP URL or file path"
-                className="w-full rounded border border-slate-700/50 bg-[#0a1628] px-2 py-1 text-[11px] text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-slate-500"
+                className="w-full rounded border border-orange-200 bg-orange-50 px-2 py-1 text-[11px] text-stone-800 placeholder:text-stone-400 focus:outline-none focus:border-orange-300"
               />
               <div className="flex gap-2">
                 <input
                   value={form.location_tag}
                   onChange={(e) => setForm({ ...form, location_tag: e.target.value })}
                   placeholder="Location tag"
-                  className="flex-1 rounded border border-slate-700/50 bg-[#0a1628] px-2 py-1 text-[11px] text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-slate-500"
+                  className="flex-1 rounded border border-orange-200 bg-orange-50 px-2 py-1 text-[11px] text-stone-800 placeholder:text-stone-400 focus:outline-none focus:border-orange-300"
                 />
                 <input
                   type="number"
@@ -149,14 +149,14 @@ export function CameraManager() {
                   onChange={(e) => setForm({ ...form, fps_target: Number(e.target.value) })}
                   placeholder="FPS"
                   min={1} max={30}
-                  className="w-16 rounded border border-slate-700/50 bg-[#0a1628] px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-slate-500"
+                  className="w-16 rounded border border-orange-200 bg-orange-50 px-2 py-1 text-[11px] text-stone-800 focus:outline-none focus:border-orange-300"
                 />
               </div>
               <div className="flex gap-2">
-                <button type="submit" className="rounded bg-slate-600 px-3 py-1 text-[10px] font-bold text-white hover:bg-slate-500">
+                <button type="submit" className="rounded bg-orange-500 px-3 py-1 text-[10px] font-bold text-white hover:bg-orange-600 shadow-sm">
                   Register
                 </button>
-                <button type="button" onClick={() => setShowForm(false)} className="text-[10px] text-slate-500 hover:text-slate-300">
+                <button type="button" onClick={() => setShowForm(false)} className="text-[10px] text-stone-500 hover:text-stone-700">
                   Cancel
                 </button>
               </div>
@@ -166,36 +166,36 @@ export function CameraManager() {
           {/* Camera list */}
           <div className="flex-1 overflow-auto space-y-1.5">
             {loading && sources.length === 0 && (
-              <p className="text-center text-xs text-slate-400 py-8">Loading cameras...</p>
+              <p className="text-center text-xs text-stone-400 py-8">Loading cameras...</p>
             )}
             {!loading && sources.length === 0 && (
-              <div className="flex flex-col items-center gap-2 py-8 text-slate-400">
+              <div className="flex flex-col items-center gap-2 py-8 text-stone-400">
                 <Video size={24} />
                 <p className="text-xs">No cameras registered</p>
-                <button onClick={() => setShowForm(true)} className="text-[10px] text-slate-400 hover:underline">
+                <button onClick={() => setShowForm(true)} className="text-[10px] text-stone-400 hover:underline">
                   Add your first camera
                 </button>
               </div>
             )}
             {sources.map((src) => (
-              <div key={src.camera_id} className="flex items-center justify-between rounded-md border border-slate-700/40 bg-[#111e36] px-3 py-2 hover:bg-[#152640] transition-colors">
+              <div key={src.camera_id} className="flex items-center justify-between rounded-md border border-orange-200 bg-white px-3 py-2 hover:bg-orange-50 hover:border-orange-400 transition-colors shadow-sm">
                 <div className="flex flex-col min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     {src.enabled ? (
-                      <Wifi size={10} className="text-emerald-500 flex-shrink-0" />
+                      <Wifi size={10} className="text-amber-500 flex-shrink-0" />
                     ) : (
-                      <WifiOff size={10} className="text-slate-500 flex-shrink-0" />
+                      <WifiOff size={10} className="text-stone-500 flex-shrink-0" />
                     )}
-                    <span className="text-xs font-bold text-slate-200 truncate">{src.camera_id}</span>
+                    <span className="text-xs font-bold text-stone-800 truncate">{src.camera_id}</span>
                   </div>
-                  <span className="text-[9px] text-slate-400 truncate">{src.source_url}</span>
+                  <span className="text-[9px] text-stone-400 truncate">{src.source_url}</span>
                   {src.location_tag && (
-                    <span className="text-[9px] text-slate-500">{src.location_tag} &middot; {src.fps_target} fps</span>
+                    <span className="text-[9px] text-stone-500">{src.location_tag} &middot; {src.fps_target} fps</span>
                   )}
                 </div>
                 <button
                   onClick={() => remove(src.camera_id)}
-                  className="flex-shrink-0 rounded p-1 text-slate-500 hover:bg-rose-950/50 hover:text-rose-400 transition-colors"
+                  className="flex-shrink-0 rounded p-1 text-stone-500 hover:bg-rose-950/50 hover:text-rose-400 transition-colors"
                   title="Remove camera"
                 >
                   <Trash2 size={12} />
@@ -218,23 +218,23 @@ export function CameraManager() {
             className={clsx(
               "flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed p-6 transition-colors",
               dragOver
-                ? "border-violet-400 bg-violet-950/30"
-                : "border-slate-700/50 bg-[#0a1628] hover:border-slate-500 hover:bg-slate-800/30",
+                ? "border-orange-400 bg-orange-100"
+                : "border-orange-200 bg-orange-50 hover:border-orange-300 hover:bg-orange-100",
               uploading && "pointer-events-none opacity-60",
             )}
           >
             {uploading ? (
               <>
-                <div className="h-6 w-6 animate-spin rounded-full border-2 border-violet-500 border-t-transparent" />
-                <p className="text-[11px] text-violet-400">{uploadProgress || "Uploading..."}</p>
+                <div className="h-6 w-6 animate-spin rounded-full border-2 border-orange-500 border-t-transparent" />
+                <p className="text-[11px] text-orange-600">{uploadProgress || "Uploading..."}</p>
               </>
             ) : (
               <>
-                <Upload size={24} className="text-slate-500" />
-                <p className="text-[11px] text-slate-400">
-                  <span className="font-semibold text-violet-400">Click to browse</span> or drag &amp; drop
+                <Upload size={24} className="text-stone-500" />
+                <p className="text-[11px] text-stone-400">
+                  <span className="font-semibold text-orange-600">Click to browse</span> or drag &amp; drop
                 </p>
-                <p className="text-[9px] text-slate-600">
+                <p className="text-[9px] text-stone-400">
                   MP4, AVI, MKV, WebM, MOV, FLV, MPEG, 3GP, WMV, OGV, TS — up to 500 MB
                 </p>
               </>
@@ -251,20 +251,20 @@ export function CameraManager() {
           </div>
 
           {/* Upload options */}
-          <div className="space-y-2 rounded-md border border-slate-700/30 bg-slate-800/20 p-3">
-            <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">Upload Options</p>
+          <div className="space-y-2 rounded-md border border-orange-200 bg-orange-50 p-3">
+            <p className="text-[9px] font-bold uppercase tracking-wider text-stone-500">Upload Options</p>
             <input
               value={uploadOpts.camera_id}
               onChange={(e) => setUploadOpts({ ...uploadOpts, camera_id: e.target.value })}
               placeholder="Camera ID (auto-generated if empty)"
-              className="w-full rounded border border-slate-700/50 bg-[#0a1628] px-2 py-1 text-[11px] text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-slate-500"
+              className="w-full rounded border border-orange-200 bg-orange-50 px-2 py-1 text-[11px] text-stone-800 placeholder:text-stone-400 focus:outline-none focus:border-orange-300"
             />
             <div className="flex gap-2">
               <input
                 value={uploadOpts.location_tag}
                 onChange={(e) => setUploadOpts({ ...uploadOpts, location_tag: e.target.value })}
                 placeholder="Location tag"
-                className="flex-1 rounded border border-slate-700/50 bg-[#0a1628] px-2 py-1 text-[11px] text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-slate-500"
+                className="flex-1 rounded border border-orange-200 bg-orange-50 px-2 py-1 text-[11px] text-stone-800 placeholder:text-stone-400 focus:outline-none focus:border-orange-300"
               />
               <input
                 type="number"
@@ -272,7 +272,7 @@ export function CameraManager() {
                 onChange={(e) => setUploadOpts({ ...uploadOpts, fps_target: Number(e.target.value) })}
                 min={1} max={30}
                 placeholder="FPS"
-                className="w-16 rounded border border-slate-700/50 bg-[#0a1628] px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-slate-500"
+                className="w-16 rounded border border-orange-200 bg-orange-50 px-2 py-1 text-[11px] text-stone-800 focus:outline-none focus:border-orange-300"
                 title="FPS target"
               />
             </div>
@@ -281,33 +281,33 @@ export function CameraManager() {
           {/* Uploaded videos list */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">Uploaded Videos</p>
-              <button onClick={fetchUploads} className="rounded p-1 hover:bg-slate-800" title="Refresh uploads">
-                <RefreshCw size={10} className="text-slate-500" />
+              <p className="text-[9px] font-bold uppercase tracking-wider text-stone-500">Uploaded Videos</p>
+              <button onClick={fetchUploads} className="rounded p-1 hover:bg-orange-50" title="Refresh uploads">
+                <RefreshCw size={10} className="text-stone-500" />
               </button>
             </div>
             {uploads.length === 0 && (
-              <div className="flex flex-col items-center gap-2 py-4 text-slate-500">
+              <div className="flex flex-col items-center gap-2 py-4 text-stone-500">
                 <FileVideo size={20} />
                 <p className="text-[10px]">No videos uploaded yet</p>
               </div>
             )}
             {uploads.map((u) => (
-              <div key={u.filename} className="flex items-center justify-between rounded-md border border-slate-700/40 bg-[#111e36] px-3 py-2 hover:bg-[#152640] transition-colors">
+              <div key={u.filename} className="flex items-center justify-between rounded-md border border-orange-200 bg-white px-3 py-2 hover:bg-white transition-colors">
                 <div className="flex flex-col min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <Film size={10} className="text-violet-400 flex-shrink-0" />
-                    <span className="text-xs font-bold text-slate-200 truncate" title={u.filename}>
+                    <Film size={10} className="text-orange-600 flex-shrink-0" />
+                    <span className="text-xs font-bold text-stone-800 truncate" title={u.filename}>
                       {u.filename.length > 30 ? u.filename.slice(13) : u.filename}
                     </span>
                   </div>
-                  <span className="text-[9px] text-slate-500">
+                  <span className="text-[9px] text-stone-500">
                     {u.format.toUpperCase()} &middot; {formatBytes(u.size_bytes)}
                   </span>
                 </div>
                 <button
                   onClick={() => removeUpload(u.filename)}
-                  className="flex-shrink-0 rounded p-1 text-slate-500 hover:bg-rose-950/50 hover:text-rose-400 transition-colors"
+                  className="flex-shrink-0 rounded p-1 text-stone-500 hover:bg-rose-950/50 hover:text-rose-400 transition-colors"
                   title="Delete video"
                 >
                   <Trash2 size={12} />

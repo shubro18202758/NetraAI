@@ -1,4 +1,4 @@
-"""Multi-engine consensus adjudicator — no LLM image processing.
+"""Multi-engine consensus adjudicator.
 
 When the deterministic validator (``validator.py``) fails or the OCR
 confidence falls below the adjudication threshold, this module
@@ -6,12 +6,10 @@ re-evaluates the plate by running it through **all available OCR
 engines** and using consensus voting to determine the most likely
 correct plate text.
 
-Gemma 4 E2B is the Manager Agent brain only — it does NOT process
-images.  All OCR is performed by dedicated pre-trained models and
-libraries (EasyOCR, PaddleOCR, TrOCR, etc.) that the Manager Agent
-provisions at runtime.
+All OCR is performed by dedicated pre-trained models and libraries
+(EasyOCR, PaddleOCR, etc.).
 
-Spec references: §8.1–§8.4 agentic orchestration, §4 S8 dispatch ≤ 2s.
+Spec references: §8.1–§8.4 orchestration, §4 S8 dispatch ≤ 2s.
 """
 
 from __future__ import annotations

@@ -79,6 +79,12 @@ class PostgresClient:
         await self._ensure_schema()
         logger.info("postgres_connected pool_min=%d pool_max=%d", self._pool_min, self._pool_max)
 
+    def acquire(self, *, timeout: float | None = None) -> asyncpg.pool.PoolAcquireContext:
+        """Expose pool acquire so callers can use ``async with pg.acquire()``."""
+        if self._pool is None:
+            raise DatabaseConnectionError("PostgreSQL pool not initialised — call connect() first")
+        return self._pool.acquire(timeout=timeout)
+
     async def _ensure_schema(self) -> None:
         """Run ``CREATE TABLE IF NOT EXISTS`` DDL for all tables."""
         assert self._pool is not None

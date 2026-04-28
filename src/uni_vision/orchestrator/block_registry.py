@@ -433,28 +433,6 @@ _BUILTIN_BLOCKS: list[dict[str, Any]] = [
         ],
         "backend_handler": "detection.zone_intrusion",
     },
-    {
-        "type": "llm-vision",
-        "label": "LLM Vision",
-        "description": "Sends frames to a vision-language model for open-ended analysis.",
-        "category": "Detection",
-        "inputs": [_port("frame-in", "frame", "frame", "input")],
-        "outputs": [
-            _port("frame-out", "frame", "frame", "output"),
-            _port("text-out", "text", "text", "output"),
-        ],
-        "defaults": {
-            "instruction": "Describe what you see in this frame",
-            "model": "gemma4:e2b",
-            "prompt": "Describe the scene.",
-        },
-        "configSchema": [
-            _instruction_cfg("Describe what the LLM should analyze..."),
-            _cfg("model", "Model", "text", required=True),
-            _cfg("prompt", "Prompt", "textarea"),
-        ],
-        "backend_handler": "detection.llm_vision",
-    },
     # ── OCR ──
     {
         "type": "easy-ocr",
@@ -690,7 +668,6 @@ _BUILTIN_BLOCKS: list[dict[str, Any]] = [
                 options=[
                     {"label": "Confidence", "value": "confidence"},
                     {"label": "Majority Vote", "value": "majority"},
-                    {"label": "LLM Adjudication", "value": "llm"},
                 ],
             ),
         ],
@@ -834,6 +811,9 @@ _BUILTIN_BLOCKS: list[dict[str, Any]] = [
         ],
         "backend_handler": "output.video_recorder",
     },
+    # Swarm is intentionally not exposed as a graph-runtime block.
+    # It is restricted to workflow design before execution and
+    # post-detection reasoning APIs after structured results exist.
 ]
 
 
@@ -879,6 +859,10 @@ class BlockRegistry:
             self._blocks[block_def["type"]] = block_def
 
     # ── Query ─────────────────────────────────────────────────────
+
+    def __len__(self) -> int:
+        """Return the number of registered blocks."""
+        return len(self._blocks)
 
     def get_all_blocks(self) -> list[dict[str, Any]]:
         """Return all registered block definitions."""

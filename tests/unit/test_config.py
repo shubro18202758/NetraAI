@@ -19,25 +19,12 @@ class TestConfigDefaults:
         from uni_vision.common.config import VRAMBudgets
 
         vb = VRAMBudgets()
-        assert vb.llm_weights_mb == 5000
-        assert vb.kv_cache_mb == 256
-        assert vb.vision_workspace_mb == 256
+        assert vb.vision_workspace_mb == 2048
         assert vb.system_overhead_mb == 512
-        # Total should fit within ~8 GB (Ollama auto-offloads overflow to CPU)
-        total = vb.llm_weights_mb + vb.kv_cache_mb + vb.vision_workspace_mb + vb.system_overhead_mb
-        assert total == 6024
-        assert total <= 10240  # generous ceiling; fits entirely on 8 GB GPU
-
-    def test_ollama_defaults(self):
-        from uni_vision.common.config import OllamaConfig
-
-        oc = OllamaConfig()
-        assert oc.base_url == "http://localhost:11434"
-        assert oc.model == "gemma4:e2b"
-        assert oc.timeout_s == 5
-        assert oc.num_ctx == 4096
-        assert oc.num_predict == 256
-        assert oc.seed == 42
+        # Total should comfortably fit on an 8 GB GPU
+        total = vb.vision_workspace_mb + vb.system_overhead_mb
+        assert total == 2560
+        assert total <= 10240
 
     def test_pipeline_defaults(self):
         from uni_vision.common.config import PipelineConfig
@@ -103,7 +90,6 @@ class TestConfigDefaults:
         from uni_vision.common.config import QuantizationConfig
 
         qc = QuantizationConfig()
-        assert qc.llm_format == "Q4_K_M"
         assert qc.vision_format == "INT8"
 
     def test_deskew_defaults(self):
@@ -139,7 +125,6 @@ class TestAppConfig:
         cfg = AppConfig()
         # Verify nested sub-models are present
         assert cfg.hardware.device == "cuda"
-        assert cfg.ollama.model == "gemma4:e2b"
         assert cfg.validation.adjudication_confidence_threshold == 0.75
         assert cfg.deduplication.window_seconds == 10.0
         assert cfg.cameras == []

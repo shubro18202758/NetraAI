@@ -9,7 +9,7 @@ used throughout the application.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import yaml
 from pydantic import Field
@@ -42,20 +42,16 @@ class HardwareConfig(BaseSettings):
 
 
 class VRAMBudgets(BaseSettings):
-    """Static VRAM region budgets — spec §2.1, revised §7.3.
+    """Static VRAM region budgets — spec §2.1.
 
-    Region A: LLM weights (Gemma 4 E2B Q4_K_M GGUF, 7.2 GB disk).
-    Region B: KV-cache (4096 tokens, Ollama-managed scratch).
-    Region C: Vision workspace (2× YOLOv8n INT8 TensorRT engines).
-    Region D: OS + driver + CUDA context overhead.
-
-    Gemma 4 E2B (5.1B total / 2.3B effective MoE) fits entirely
-    on an 8 GB GPU with ~2168 MB headroom — no CPU offload needed.
+    With Qwen 3.5 (local Ollama) the LLM is fully off-device, so Region A
+    and Region B reservations are zeroed out and reclaimed by the
+    vision workspace.
     """
 
-    llm_weights_mb: int = 5000
-    kv_cache_mb: int = 256
-    vision_workspace_mb: int = 256
+    llm_weights_mb: int = 0          # LLM is now hosted on local Ollama — no local weights
+    kv_cache_mb: int = 0             # KV cache lives on local Ollama side
+    vision_workspace_mb: int = 2048
     system_overhead_mb: int = 512
 
 
@@ -67,33 +63,6 @@ class PipelineConfig(BaseSettings):
     inference_queue_high_water: int = 8
     inference_queue_low_water: int = 3
     adaptive_throttle_factor: float = 0.5
-
-
-class OllamaConfig(BaseSettings):
-    """Ollama inference parameters — aligned with Modelfile defaults.
-
-    KV-cache budget: 512 MB for 4096 tokens (Region B).
-    Generation is hard-capped at ``num_predict`` tokens; stop sequences
-    (``</result>``, ``</adjudication>``) terminate output earlier.
-    """
-
-    model_config = SettingsConfigDict(env_prefix="UV_OLLAMA_")
-
-    base_url: str = "http://localhost:11434"
-    model: str = "gemma4:e2b"
-    timeout_s: int = 5
-    num_ctx: int = 4096
-    temperature: float = 1.0
-    top_p: float = 0.95
-    top_k: int = 64
-    repeat_penalty: float = 1.15
-    repeat_last_n: int = 128
-    num_predict: int = 256
-    num_batch: int = 256
-    num_gpu: int = -1  # -1 = offload all layers to GPU
-    seed: int = 42
-    stream: bool = False
-    max_retries: int = 2
 
 
 class ProfilingConfig(BaseSettings):
@@ -110,14 +79,13 @@ class ProfilingConfig(BaseSettings):
 class QuantizationConfig(BaseSettings):
     """Model quantization descriptors — documentation only, not runtime.
 
-    These mirror the Modelfile ``FROM`` tags and TensorRT engine formats
-    so operators can verify the expected model configuration at a glance.
+    These mirror TensorRT engine formats so operators can verify
+    the expected model configuration at a glance.
+    LLM fields retained for structural compatibility but set to 'none'.
     """
 
     model_config = SettingsConfigDict(env_prefix="UV_QUANT_")
 
-    llm_format: str = "Q4_K_M"  # GGUF mixed 4-bit K-quants
-    llm_model_tag: str = "gemma4:e2b"
     vision_format: str = "INT8"  # TensorRT INT8 calibrated
     vision_engine_ext: str = ".engine"
 
@@ -292,7 +260,7 @@ class ValidationConfig(BaseSettings):
 
 
 class AdjudicationConfig(BaseSettings):
-    """LLM adjudicator parameters for S8 agentic re-evaluation."""
+    """Deterministic adjudicator parameters for S8 re-evaluation."""
 
     model_config = SettingsConfigDict(env_prefix="UV_ADJUDICATION_")
 
@@ -347,85 +315,111 @@ class RetentionConfig(BaseSettings):
     batch_size: int = 1000
 
 
-class ManagerConfig(BaseSettings):
-    """Manager Agent configuration — dynamic CV pipeline orchestrator.
+class OllamaConfig(BaseSettings):
+    """Local Ollama LLM connection parameters (Qwen 3.5 9B Q4_K_M).
 
-    Controls the Gemma 4 E2B Manager Agent that discovers, downloads,
-    loads, and composes specialised CV components into context-adaptive
-    pipelines.  Gemma 4 acts as a meta-orchestrator, not a direct OCR or
-    reasoning model — it decides *which* open-source models and
-    libraries to load for each frame context.
+    All UniMind LLM calls (autonomous planner, workflow composer, risk
+    analyser, chat) flow through a single local Ollama server. With no
+    remote rate limit, the HTTP pool and per-call token budget are tuned
+    for high-concurrency local inference.
+    """
+
+    model_config = SettingsConfigDict(env_prefix="UV_OLLAMA_")
+
+    base_url: str = "http://localhost:11434"
+    model: str = "qwen3.5:9b-q4_K_M"
+    timeout_s: float = 300.0
+    num_ctx: int = 16384
+    num_predict: int = 6144
+    temperature: float = 0.2
+    top_p: float = 0.9
+    top_k: int = 40
+    keep_alive: str = "30m"
+    max_connections: int = 64
+    max_keepalive_connections: int = 32
+
+
+class SwarmConfig(BaseSettings):
+    """Qwen 3.5 orchestration configuration.
+
+    The swarm is a multi-role, multi-call ensemble that replaces the
+    single Qwen 3.5 model.  Each role can fan out N parallel calls
+    (ensemble) and the results are merged either by majority vote or
+    by an adjudicator LLM that synthesises a final answer.
+    """
+
+    model_config = SettingsConfigDict(env_prefix="UV_SWARM_")
+
+    # ── Models (Qwen 3.5 model) ────────────────────────────────────
+    vision_model: str = "qwen3.5:9b-q4_K_M"
+    text_model: str = "qwen3.5:9b-q4_K_M"
+    utility_model: str = "qwen3.5:9b-q4_K_M"
+    adjudicator_model: str = "qwen3.5:9b-q4_K_M"
+
+    # ── Ensemble behaviour ───────────────────────────────────────
+    default_fanout: int = 4
+    # "adjudicate" → ask adjudicator_model to synthesise; "majority" → vote; "first" → first-success
+    default_mode: str = "adjudicate"
+    member_timeout_s: float = 30.0
+    # Each ensemble member gets temperature = base + uniform(0, jitter)
+    temperature_jitter: float = 0.15
+    base_temperature: float = 0.2
+    max_tokens: int = 2048
+
+    # Per-role fan-out overrides (JSON / dotenv: '{"VisionScout":2,"RiskAnalyst":4}').
+    # Tuned for the 30-key Ollama client (900 RPM aggregate): high-value
+    # reasoning roles fan out to 5 diverse members; vision/domain to 4;
+    # adjudicator stays single (it merges, not votes).
+    per_role_fanout: dict[str, int] = Field(
+        default_factory=lambda: {
+            "Planner": 5,
+            "VisionScout": 4,
+            "RiskAnalyst": 5,
+            "AnomalyHunter": 5,
+            "DomainExpert": 4,
+            "Adjudicator": 1,
+            "Utility": 2,
+        }
+    )
+
+
+class AgentConfig(BaseSettings):
+    """Agentic reasoning sub-system configuration."""
+
+    model_config = SettingsConfigDict(env_prefix="UV_AGENT_")
+
+    enabled: bool = True
+    max_iterations: int = 10
+    llm_timeout_s: float = 60.0
+    max_tokens: int = 1024
+    memory_budget_tokens: int = 3072
+    tool_timeout_s: float = 10.0
+    enable_workflow_design: bool = True
+    enable_anomaly_analysis: bool = True
+    enable_risk_analysis: bool = True
+
+
+class ManagerConfig(BaseSettings):
+    """Manager Agent configuration — Qwen-3.5-powered pipeline orchestrator.
+
+    The Manager Agent delegates reasoning, scene analysis and component
+    selection to the Qwen 3.5 (local Ollama).  No local LLM VRAM is reserved.
     """
 
     model_config = SettingsConfigDict(env_prefix="UV_MANAGER_")
 
     enabled: bool = True
     hub_cache_dir: str = "~/.cache/uni_vision/hub"
-    vram_total_mb: int = 8192
-    vram_reserved_for_llm_mb: int = 5500
-    max_search_results: int = 10
     http_timeout_s: float = 30.0
-    default_scene: str = "unknown"
+    max_search_results: int = 20
+    vram_total_mb: int = 8192
+    vram_reserved_mb: int = 0  # Qwen 3.5 served by local Ollama outside the manager's VRAM budget
     prefer_trusted: bool = True
     auto_download: bool = True
     max_concurrent_downloads: int = 2
     component_warmup: bool = True
+    default_scene: str = "general"
     trusted_sources: str = ""  # comma-separated; empty = built-in list only
-
-
-class NavarasaConfig(BaseSettings):
-    """Navarasa 2.0 7B conversational & interactive UI LLM configuration.
-
-    Navarasa (Telugu-LLM-Labs/Indic-gemma-7b-finetuned-sft-Navarasa-2.0)
-    is a Gemma 7B model fine-tuned on 15 Indian languages + English.
-    It runs alongside Gemma 4 E2B via Ollama (sequential model swapping).
-
-    Role:
-      - Conversational and interactive generative LLM for the frontend.
-        Converses naturally with users in any of the 15 supported
-        Indian languages, translates between Indian languages and
-        English for Gemma 4 processing, explains system status, and
-        guides users through the interface.
-      - All pipeline / CV intelligence (plate interpretation, OCR,
-        state codes, detection enrichment, component management)
-        remains with the Gemma 4 E2B Manager Agent.
-    """
-
-    model_config = SettingsConfigDict(env_prefix="UV_NAVARASA_")
-
-    enabled: bool = True
-    model: str = "uni-vision-navarasa"
-    base_url: str = "http://localhost:11434"
-    timeout_s: float = 15.0
-    num_ctx: int = 4096
-    temperature: float = 0.15
-    top_p: float = 0.9
-    top_k: int = 30
-    num_predict: int = 512
-    num_gpu: int = -1
-    seed: int = 42
-    max_retries: int = 2
-    default_language: str = "hi"  # ISO 639-1 code for Hindi
-    supported_languages: str = "hi,te,ta,kn,ml,mr,bn,gu,pa,or,ur,as,kok,ne,sd,en"
-    translate_alerts: bool = True  # translate WebSocket alerts
-
-
-class AgentConfig(BaseSettings):
-    """Agentic sub-system parameters — Phase 21+.
-
-    Controls the ReAct reasoning loop that lets Gemma 4 E2B
-    autonomously manage pipelines and answer natural-language queries.
-    """
-
-    model_config = SettingsConfigDict(env_prefix="UV_AGENT_")
-
-    enabled: bool = True
-    max_iterations: int = 10
-    llm_timeout_s: float = 30.0
-    max_tokens: int = 1024
-    temperature: float = 0.3
-    memory_budget_tokens: int = 3072
-    tool_timeout_s: float = 10.0
 
 
 # ── Databricks add-on configuration ──────────────────────────────
@@ -516,7 +510,6 @@ class AppConfig(BaseSettings):
     hardware: HardwareConfig = Field(default_factory=HardwareConfig)
     vram_budgets: VRAMBudgets = Field(default_factory=VRAMBudgets)
     pipeline: PipelineConfig = Field(default_factory=PipelineConfig)
-    ollama: OllamaConfig = Field(default_factory=OllamaConfig)
     circuit_breaker: CircuitBreakerConfig = Field(default_factory=CircuitBreakerConfig)
     database: DatabaseConfig = Field(default_factory=DatabaseConfig)
     storage: StorageConfig = Field(default_factory=StorageConfig)
@@ -535,11 +528,29 @@ class AppConfig(BaseSettings):
     profiling: ProfilingConfig = Field(default_factory=ProfilingConfig)
     quantization: QuantizationConfig = Field(default_factory=QuantizationConfig)
     retention: RetentionConfig = Field(default_factory=RetentionConfig)
-    manager: ManagerConfig = Field(default_factory=ManagerConfig)
-    navarasa: NavarasaConfig = Field(default_factory=NavarasaConfig)
+    ollama: OllamaConfig = Field(default_factory=OllamaConfig)
+    swarm: SwarmConfig = Field(default_factory=SwarmConfig)
     agent: AgentConfig = Field(default_factory=AgentConfig)
+    manager: ManagerConfig = Field(default_factory=ManagerConfig)
     databricks: DatabricksConfig = Field(default_factory=DatabricksConfig)
     visualizer_enabled: bool = False
+
+
+def get_primary_llm_config(config: AppConfig | Any | None) -> SwarmConfig:
+    """Return the active primary LLM config — now the Qwen 3.5.
+
+    Retained for backward compatibility with code that previously
+    expected a legacy Swarm-shaped object; callers should migrate to reading
+    ``config.swarm`` directly.
+    """
+    if config is None:
+        return SwarmConfig()
+
+    swarm_cfg = getattr(config, "swarm", None)
+    if swarm_cfg is not None:
+        return cast(SwarmConfig, swarm_cfg)
+
+    return SwarmConfig()
 
 
 def load_config(

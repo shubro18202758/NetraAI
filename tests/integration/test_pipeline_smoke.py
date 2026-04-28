@@ -77,7 +77,9 @@ class _MockVehicleDetector:
 
 
 class _MockPlateDetector:
-    def detect(self, image):
+    def detect(self, image, vehicle_boxes=None):
+        if vehicle_boxes is not None and len(vehicle_boxes) == 0:
+            return []
         return [BoundingBox(x1=50, y1=120, x2=180, y2=155, confidence=0.90, class_id=0, class_name="plate")]
 
     def warmup(self):
@@ -90,6 +92,10 @@ class _MockPlateDetector:
 class _MockStraightener:
     def process(self, image):
         return image
+
+    def deskew(self, image, bbox):
+        x1, y1, x2, y2 = int(bbox.x1), int(bbox.y1), int(bbox.x2), int(bbox.y2)
+        return image[y1:y2, x1:x2] if image is not None else image
 
 
 class _MockEnhancer:
@@ -110,7 +116,7 @@ class _MockOCRStrategy:
 
 
 class _MockValidator:
-    async def validate(self, ocr_result, plate_image):
+    async def validate(self, ocr_result, plate_image=None):
         return ProcessedResult(
             plate_text=ocr_result.plate_text,
             raw_ocr_text=ocr_result.raw_text,
@@ -185,10 +191,9 @@ class TestPipelineSmoke:
         asyncio.get_event_loop().run_until_complete(pipeline._process_event(sample_frame))
         assert len(mock_dispatcher.dispatched) == 1
         record = mock_dispatcher.dispatched[0]
-        assert record.plate_number == "MH12AB1234"
-        assert record.camera_id == "cam-int-01"
-        assert record.ocr_confidence == 0.92
-        assert record.validation_status == "valid"
+        assert record.plate_text == "MH12AB1234"
+        assert record.confidence == 0.92
+        assert record.validation_status.value == "valid"
 
     def test_no_vehicle_no_dispatch(self, mock_dispatcher: _MockDispatcher, sample_frame) -> None:
         """When vehicle detector returns no detections, dispatcher is not called."""
@@ -221,7 +226,7 @@ class TestPipelineSmoke:
         """When plate detector returns nothing, no record dispatched."""
 
         class _EmptyPlateDetector:
-            def detect(self, image):
+            def detect(self, image, vehicle_boxes=None):
                 return []
 
             def warmup(self):
@@ -253,6 +258,30 @@ class TestPipelineEnqueueAndThrottle:
         accepted = asyncio.get_event_loop().run_until_complete(pipeline.enqueue_frame(sample_frame))
         assert accepted is True
         assert pipeline._inference_queue.qsize() == 1
+
+
+class TestHeuristicAnomalyFallback:
+    """Validate degraded-mode fire/smoke heuristics for anomaly workflows."""
+
+    def test_localized_fire_detected_in_dark_scene(self) -> None:
+        frame = np.zeros((240, 320, 3), dtype=np.uint8)
+        frame[140:220, 80:240] = [15, 90, 235]
+        frame[150:210, 120:260] = [10, 120, 255]
+
+        result = Pipeline._heuristic_anomaly_detection(frame)
+
+        assert result["anomaly_detected"] is True
+        assert any(a["type"] == "fire" for a in result["anomalies"])
+        assert result["scene_label"] == "fire_detected"
+
+    def test_clear_frame_returns_non_anomalous_summary(self) -> None:
+        frame = np.full((240, 320, 3), 45, dtype=np.uint8)
+
+        result = Pipeline._heuristic_anomaly_detection(frame)
+
+        assert result["anomaly_detected"] is False
+        assert result["scene_label"] == "clear"
+        assert "no fire or smoke signature exceeded threshold" in result["scene_description"]
 
     def test_enqueue_frame_dropped_when_full(self, pipeline: Pipeline, sample_frame) -> None:
         """When queue is at max capacity, frame should be dropped."""

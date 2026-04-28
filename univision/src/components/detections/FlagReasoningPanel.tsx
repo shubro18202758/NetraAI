@@ -20,9 +20,9 @@ interface Props {
 
 const SEVERITY_STYLES: Record<string, { bg: string; text: string; border: string; icon: typeof AlertTriangle }> = {
   critical: { bg: "bg-rose-950/40", text: "text-rose-400", border: "border-rose-800/40", icon: AlertTriangle },
-  high: { bg: "bg-amber-950/40", text: "text-amber-400", border: "border-amber-800/40", icon: AlertTriangle },
-  medium: { bg: "bg-yellow-950/40", text: "text-yellow-400", border: "border-yellow-800/40", icon: Info },
-  low: { bg: "bg-slate-800/60", text: "text-slate-400", border: "border-slate-700/40", icon: Info },
+  high: { bg: "bg-amber-100/40", text: "text-amber-600", border: "border-amber-800/40", icon: AlertTriangle },
+  medium: { bg: "bg-yellow-950/40", text: "text-yellow-600", border: "border-yellow-800/40", icon: Info },
+  low: { bg: "bg-orange-100", text: "text-stone-400", border: "border-orange-200", icon: Info },
 };
 
 function SeverityBadge({ severity }: { severity: string }) {
@@ -40,29 +40,29 @@ function EvidenceCard({ item }: { item: EvidenceItem }) {
   const s = SEVERITY_STYLES[item.severity] || SEVERITY_STYLES.medium;
 
   return (
-    <div className={clsx("rounded-lg border p-3", s.border, "bg-[#111e36]/70")}>
+    <div className={clsx("rounded-lg border p-3", s.border, "bg-white/70")}>
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
-            <Eye size={11} className="text-slate-500 flex-shrink-0" />
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <Eye size={11} className="text-stone-500 flex-shrink-0" />
+            <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500">
               {item.evidence_type.replace(/_/g, " ")}
             </span>
             <SeverityBadge severity={item.severity} />
           </div>
-          <p className="text-xs font-semibold text-slate-200">{item.label}</p>
-          <p className="text-[11px] text-slate-400 mt-0.5">{item.description}</p>
+          <p className="text-xs font-semibold text-stone-800">{item.label}</p>
+          <p className="text-[11px] text-stone-400 mt-0.5">{item.description}</p>
         </div>
 
         {item.metric_value !== null && (
           <div className="text-right flex-shrink-0">
-            <p className="text-sm font-mono font-bold text-slate-200">
+            <p className="text-sm font-mono font-bold text-stone-800">
               {typeof item.metric_value === "number" && item.metric_value <= 1
                 ? `${(item.metric_value * 100).toFixed(1)}%`
                 : item.metric_value}
             </p>
             {item.threshold !== null && (
-              <p className="text-[9px] text-slate-500">threshold: {item.threshold}</p>
+              <p className="text-[9px] text-stone-500">threshold: {item.threshold}</p>
             )}
           </div>
         )}
@@ -71,14 +71,14 @@ function EvidenceCard({ item }: { item: EvidenceItem }) {
       {item.raw_data && Object.keys(item.raw_data).length > 0 && (
         <button
           onClick={() => setExpanded(!expanded)}
-          className="mt-2 flex items-center gap-1 text-[10px] text-slate-500 hover:text-slate-400 transition-colors"
+          className="mt-2 flex items-center gap-1 text-[10px] text-stone-500 hover:text-stone-400 transition-colors"
         >
           {expanded ? <ChevronUp size={10} /> : <ChevronDown size={10} />}
           {expanded ? "Hide" : "Show"} raw data
         </button>
       )}
       {expanded && item.raw_data && (
-        <pre className="mt-2 rounded bg-black/30 p-2 text-[10px] text-slate-400 font-mono overflow-x-auto max-h-28 overflow-y-auto">
+        <pre className="mt-2 rounded bg-black/30 p-2 text-[10px] text-stone-400 font-mono overflow-x-auto max-h-28 overflow-y-auto">
           {JSON.stringify(item.raw_data, null, 2)}
         </pre>
       )}
@@ -105,7 +105,7 @@ export function FlagReasoningPanel({ detectionId }: Props) {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-10">
-        <div className="h-5 w-5 animate-spin rounded-full border-2 border-slate-600 border-t-slate-300" />
+        <div className="h-5 w-5 animate-spin rounded-full border-2 border-orange-200 border-t-stone-300" />
       </div>
     );
   }
@@ -121,9 +121,9 @@ export function FlagReasoningPanel({ detectionId }: Props) {
 
   if (!data || !data.flagged) {
     return (
-      <div className="rounded-lg border border-emerald-800/40 bg-emerald-950/30 p-4 text-center">
-        <CheckCircle2 size={16} className="mx-auto mb-1 text-emerald-400" />
-        <p className="text-xs text-emerald-400">{data?.message || "No flag raised."}</p>
+      <div className="rounded-lg border border-amber-800/40 bg-amber-100/30 p-4 text-center">
+        <CheckCircle2 size={16} className="mx-auto mb-1 text-amber-600" />
+        <p className="text-xs text-amber-600">{data?.message || "No flag raised."}</p>
       </div>
     );
   }
@@ -138,19 +138,19 @@ export function FlagReasoningPanel({ detectionId }: Props) {
       )}>
         <div className="flex items-center gap-2 mb-2">
           <Shield size={14} className={SEVERITY_STYLES[data.severity || "medium"].text} />
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-stone-500">
             Flag Analysis
           </span>
           <SeverityBadge severity={data.severity || "medium"} />
           {data.confidence_score !== undefined && (
-            <span className="ml-auto text-[10px] font-mono text-slate-500">
+            <span className="ml-auto text-[10px] font-mono text-stone-500">
               confidence: {(data.confidence_score * 100).toFixed(0)}%
             </span>
           )}
         </div>
-        <p className="text-sm font-bold text-slate-100">{data.headline}</p>
+        <p className="text-sm font-bold text-stone-900">{data.headline}</p>
         {data.generated_at_ms !== undefined && (
-          <p className="text-[9px] text-slate-600 mt-1">
+          <p className="text-[9px] text-stone-400 mt-1">
             Analyzed in {data.generated_at_ms.toFixed(1)}ms
           </p>
         )}
@@ -160,8 +160,8 @@ export function FlagReasoningPanel({ detectionId }: Props) {
       {data.reasoning_chain && data.reasoning_chain.length > 0 && (
         <div>
           <div className="flex items-center gap-1.5 mb-2">
-            <Zap size={12} className="text-slate-500" />
-            <h4 className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <Zap size={12} className="text-stone-500" />
+            <h4 className="text-[10px] font-bold uppercase tracking-wider text-stone-500">
               Reasoning Chain
             </h4>
           </div>
@@ -169,14 +169,14 @@ export function FlagReasoningPanel({ detectionId }: Props) {
             {data.reasoning_chain.map((step, i) => (
               <div key={i} className="flex items-start gap-2 py-1.5">
                 <div className="flex flex-col items-center flex-shrink-0">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-800 text-[9px] font-bold text-slate-400 border border-slate-700">
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-orange-50 text-[9px] font-bold text-stone-400 border border-orange-200">
                     {i + 1}
                   </span>
                   {i < data.reasoning_chain!.length - 1 && (
-                    <div className="w-px h-3 bg-slate-700/50" />
+                    <div className="w-px h-3 bg-orange-500" />
                   )}
                 </div>
-                <p className="text-[11px] text-slate-300 leading-relaxed pt-0.5">{step}</p>
+                <p className="text-[11px] text-stone-700 leading-relaxed pt-0.5">{step}</p>
               </div>
             ))}
           </div>
@@ -187,8 +187,8 @@ export function FlagReasoningPanel({ detectionId }: Props) {
       {data.evidence && data.evidence.length > 0 && (
         <div>
           <div className="flex items-center gap-1.5 mb-2">
-            <Eye size={12} className="text-slate-500" />
-            <h4 className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <Eye size={12} className="text-stone-500" />
+            <h4 className="text-[10px] font-bold uppercase tracking-wider text-stone-500">
               Evidence ({data.evidence.length})
             </h4>
           </div>
@@ -209,7 +209,7 @@ export function FlagReasoningPanel({ detectionId }: Props) {
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wider text-rose-400/80">Alerts Raised</p>
             <p className="text-lg font-black text-rose-400">{data.alert_count}</p>
-            <p className="text-[9px] text-slate-500">High / Critical severity evidence items triggered alerts</p>
+            <p className="text-[9px] text-stone-500">High / Critical severity evidence items triggered alerts</p>
           </div>
         </div>
       )}

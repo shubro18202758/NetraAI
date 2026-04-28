@@ -35,7 +35,6 @@ class AgentRole(str, Enum):
     OCR_QUALITY = "ocr_quality"
     ANALYTICS = "analytics"
     OPERATIONS = "operations"
-    WORKFLOW_DESIGNER = "workflow_designer"
     GENERAL = "general"  # fallback — full tool set
 
 
@@ -95,16 +94,6 @@ _OPERATIONS_TOOLS: set[str] = {
     "save_knowledge",
 }
 
-_WORKFLOW_TOOLS: set[str] = {
-    "design_workflow_from_nl",
-    "list_available_blocks",
-    "get_block_details",
-    "validate_pipeline_graph",
-    "deploy_pipeline_graph",
-    "describe_pipeline_graph",
-    "get_deployed_graph",
-}
-
 PROFILES: dict[AgentRole, SubAgentProfile] = {
     AgentRole.OCR_QUALITY: SubAgentProfile(
         role=AgentRole.OCR_QUALITY,
@@ -140,18 +129,6 @@ PROFILES: dict[AgentRole, SubAgentProfile] = {
         ),
         tool_whitelist=_OPERATIONS_TOOLS,
     ),
-    AgentRole.WORKFLOW_DESIGNER: SubAgentProfile(
-        role=AgentRole.WORKFLOW_DESIGNER,
-        display_name="Workflow Designer Agent",
-        system_suffix=(
-            "You are the autonomous Workflow Designer. You translate natural "
-            "language descriptions into complete block-node pipeline workflows. "
-            "Use design_workflow_from_nl to generate pipelines, then validate "
-            "and optionally deploy them. Always confirm the generated pipeline "
-            "structure with the user before deployment."
-        ),
-        tool_whitelist=_WORKFLOW_TOOLS,
-    ),
 }
 
 
@@ -165,7 +142,6 @@ _INTENT_TO_ROLE: dict[QueryIntent, AgentRole] = {
     QueryIntent.CONFIG: AgentRole.OPERATIONS,
     QueryIntent.KNOWLEDGE: AgentRole.OCR_QUALITY,
     QueryIntent.DIAGNOSTICS: AgentRole.OPERATIONS,
-    QueryIntent.WORKFLOW_DESIGN: AgentRole.WORKFLOW_DESIGNER,
     QueryIntent.GENERAL: AgentRole.GENERAL,
 }
 
@@ -213,7 +189,7 @@ class MultiAgentRouter:
     full_registry:
         The complete ToolRegistry with all registered tools.
     llm_client:
-        Shared LLM client for all sub-agents.
+        Reserved parameter (unused — manual CV mode).
     max_iterations:
         Maximum reasoning steps per sub-agent invocation.
     """
@@ -226,7 +202,7 @@ class MultiAgentRouter:
         max_iterations: int = 10,
     ) -> None:
         self._full_registry = full_registry
-        self._llm_client = llm_client
+        self._llm_client = llm_client  # OllamaClient for the primary Swarm model
         self._max_iterations = max_iterations
 
         # Pre-build per-role loops

@@ -3,7 +3,7 @@ import type { BlockDefinition } from "../../types/block";
 import { getCategoryColor } from "../../constants/categories";
 import {
   Camera, Layers, ScanSearch, Wand2, Type as TypeIcon,
-  ShieldCheck, Monitor, Settings,
+  ShieldCheck, Monitor, Settings, Brain,
 } from "lucide-react";
 
 const CATEGORY_ICONS: Record<string, typeof Camera> = {
@@ -14,6 +14,7 @@ const CATEGORY_ICONS: Record<string, typeof Camera> = {
   OCR: TypeIcon,
   PostProcessing: ShieldCheck,
   Output: Monitor,
+  AI: Brain,
   Utility: Settings,
 };
 
@@ -34,7 +35,7 @@ export function BlockPaletteItem({ block }: Props) {
 
   return (
     <div
-      className="relative cursor-grab rounded-md border border-slate-700/40 bg-[#111e36] active:cursor-grabbing hover:border-slate-600/40 hover:shadow-sm hover:shadow-black/20 transition-all group overflow-hidden"
+      className="relative cursor-grab rounded-md border border-orange-200 bg-white active:cursor-grabbing hover:border-orange-400 hover:shadow-md hover:shadow-orange-200/40 transition-all group overflow-hidden"
       draggable
       onDragStart={onDragStart}
     >
@@ -52,24 +53,24 @@ export function BlockPaletteItem({ block }: Props) {
 
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] font-semibold text-slate-300 group-hover:text-slate-200 transition-colors truncate">
+            <p className="text-[11px] font-semibold text-stone-700 group-hover:text-orange-700 transition-colors truncate">
               {block.label}
             </p>
             {/* Port badges */}
             <div className="flex items-center gap-1 shrink-0">
               {inCount > 0 && (
-                <span className="rounded px-1 py-0.5 text-[8px] font-medium bg-slate-800/60 text-slate-500 border border-slate-700/30">
+                <span className="rounded px-1 py-0.5 text-[8px] font-medium bg-orange-100 text-stone-500 border border-orange-200">
                   {inCount}in
                 </span>
               )}
               {outCount > 0 && (
-                <span className="rounded px-1 py-0.5 text-[8px] font-medium bg-slate-800/60 text-slate-500 border border-slate-700/30">
+                <span className="rounded px-1 py-0.5 text-[8px] font-medium bg-orange-100 text-stone-500 border border-orange-200">
                   {outCount}out
                 </span>
               )}
             </div>
           </div>
-          <p className="mt-0.5 text-[10px] leading-relaxed text-slate-500 line-clamp-2">{block.description}</p>
+          <p className="mt-0.5 text-[10px] leading-relaxed text-stone-500 line-clamp-2">{block.description}</p>
         </div>
       </div>
     </div>

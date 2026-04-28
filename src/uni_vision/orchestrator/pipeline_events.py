@@ -44,6 +44,7 @@ class PipelineEventType(str, Enum):
     PIPELINE_IDLE = "pipeline_idle"
     QUEUE_STATUS = "queue_status"
     ANALYSIS_RESULT = "analysis_result"
+    MODEL_ACTIVITY = "model_activity"
     # Manager Agent job lifecycle events
     JOB_CREATED = "job_created"
     JOB_PHASE_CHANGED = "job_phase_changed"
@@ -70,7 +71,7 @@ PIPELINE_STAGES = [
         "index": 2,
         "id": "S2_scene_analysis",
         "name": "Scene Analysis",
-        "description": "LLM vision analysis — object inventory and scene understanding",
+        "description": "Object detection and scene understanding via CV models",
     },
     {
         "index": 3,
@@ -82,7 +83,7 @@ PIPELINE_STAGES = [
         "index": 4,
         "id": "S4_deep_analysis",
         "name": "Deep Analysis",
-        "description": "Chain-of-thought reasoning, risk & impact assessment",
+        "description": "Risk synthesis, validation, and impact assessment",
     },
     {
         "index": 5,
@@ -113,6 +114,10 @@ class PipelineEvent:
     stages_definition: list[dict] | None = None
     queue_depth: int | None = None
     detection: dict[str, Any] | None = None
+    # model_activity fields
+    model_name: str | None = None
+    action: str | None = None
+    data: dict[str, Any] | None = None
 
     def to_json(self) -> str:
         d = {k: v for k, v in asdict(self).items() if v is not None}
@@ -133,6 +138,51 @@ def _encode_thumbnail(image: np.ndarray, max_width: int = 320, quality: int = 70
     except Exception:
         logger.debug("thumbnail_encode_failed", exc_info=True)
         return ""
+
+
+def _draw_bounding_boxes(
+    image: np.ndarray,
+    boxes: list[dict[str, Any]],
+    color_map: dict[str, tuple[int, int, int]] | None = None,
+) -> np.ndarray:
+    """Draw bounding boxes with labels on a copy of the image.
+
+    Each box dict should have: x1, y1, x2, y2, class_name, confidence.
+    Returns annotated copy — does not mutate original.
+    """
+    try:
+        import cv2
+
+        annotated = image.copy()
+        default_colors: dict[str, tuple[int, int, int]] = {
+            "car": (0, 255, 100),
+            "truck": (255, 180, 0),
+            "bus": (0, 180, 255),
+            "motorcycle": (255, 100, 255),
+            "plate": (0, 255, 255),
+        }
+        colors = color_map or default_colors
+
+        for box in boxes:
+            x1, y1 = int(box["x1"]), int(box["y1"])
+            x2, y2 = int(box["x2"]), int(box["y2"])
+            cls = box.get("class_name", "unknown")
+            conf = box.get("confidence", 0.0)
+            bgr = colors.get(cls, (200, 200, 200))
+
+            cv2.rectangle(annotated, (x1, y1), (x2, y2), bgr, 2)
+            label = f"{cls} {conf:.0%}"
+            (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.45, 1)
+            cv2.rectangle(annotated, (x1, y1 - th - 6), (x1 + tw + 4, y1), bgr, -1)
+            cv2.putText(
+                annotated, label, (x1 + 2, y1 - 4),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 0, 0), 1, cv2.LINE_AA,
+            )
+
+        return annotated
+    except Exception:
+        logger.debug("bbox_draw_failed", exc_info=True)
+        return image
 
 
 class PipelineEventBroadcaster:
@@ -383,6 +433,28 @@ class PipelineEventBroadcaster:
             camera_id=data.get("camera_id", ""),
             timestamp=time.time(),
             details=data,
+        )
+        await self._broadcast(event)
+
+    async def emit_model_activity(
+        self,
+        frame_id: str,
+        camera_id: str,
+        model_name: str,
+        action: str,
+        data: dict[str, Any] | None = None,
+        stage_id: str | None = None,
+    ) -> None:
+        """Broadcast a real-time model activity event for the AI activity feed."""
+        event = PipelineEvent(
+            type=PipelineEventType.MODEL_ACTIVITY.value,
+            frame_id=frame_id,
+            camera_id=camera_id,
+            timestamp=time.time(),
+            stage_id=stage_id,
+            model_name=model_name,
+            action=action,
+            data=data or {},
         )
         await self._broadcast(event)
 

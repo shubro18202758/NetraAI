@@ -22,18 +22,18 @@ export function RightPanel() {
   const setTab = useUiStore((state) => state.setRightPanelTab);
 
   return (
-    <aside className="flex h-full flex-col rounded-md border border-slate-700/30 bg-[#0d1525] overflow-hidden">
-      <div className="flex bg-[#0d1525] px-1 py-0.5 border-b border-slate-800/60">
+    <aside className="flex h-full flex-col rounded-md border border-stone-200 bg-white overflow-hidden">
+      <div className="flex bg-stone-50 px-1 py-0.5 border-b border-stone-200">
         {TABS.map((item) => {
           const Icon = item.icon;
           return (
             <button
               key={item.id}
               className={clsx(
-                "flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 text-[10px] font-semibold tracking-[0.08em] rounded transition-all",
+                "flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 text-[10px] font-bold tracking-[0.08em] rounded transition-all",
                 tab === item.id
-                  ? "bg-slate-700/40 text-slate-200 border-b-2 border-slate-400"
-                  : "text-slate-500 hover:text-slate-300 hover:bg-slate-800/40 border-b-2 border-transparent"
+                  ? "bg-yellow-400 text-black shadow-sm shadow-yellow-400/30"
+                  : "text-stone-500 hover:text-orange-700 hover:bg-orange-100 border-b-2 border-transparent"
               )}
               onClick={() => setTab(item.id)}
               type="button"

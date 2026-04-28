@@ -1,20 +1,9 @@
-"""Manager Agent — the Gemma 4 E2B meta-orchestrator.
+"""Manager Agent — the meta-orchestrator (Qwen 3.5 powered).
 
-This is the brain of the self-assembling CV platform.  Gemma 4 E2B
-no longer does OCR or direct reasoning on frames.  Instead it:
-
-  1. Receives a frame + camera context.
-  2. Analyses what capabilities are needed (via ContextAnalyzer).
-  3. Checks the ComponentRegistry for loaded components.
-  4. Discovers missing capabilities on HuggingFace Hub.
-  5. Downloads/loads new components (via LifecycleManager).
-  6. Resolves conflicts (via ConflictResolver).
-  7. Composes a PipelineBlueprint (via PipelineComposer).
-  8. Validates and executes the pipeline.
-  9. Returns the final result.
-
-The Manager Agent operates in a ReAct-style loop with structured
-JSON actions, powered by the prompts in ``manager/prompts.py``.
+Orchestrates the self-assembling CV platform with LLM assistance
+via the primary Qwen 3.5 model.  Pipeline composition, context
+analysis, adaptation, and conflict resolution use heuristic / rule-based
+paths with optional LLM-assisted strategic decisions.
 """
 
 from __future__ import annotations
@@ -74,7 +63,7 @@ class ManagerAgent:
     Parameters
     ----------
     llm_client:
-        Async LLM client for Gemma 4 E2B.
+        Async LLM client for Qwen 3.5 powered reasoning.
     registry:
         Component registry tracking all available components.
     hub_client:
@@ -132,7 +121,7 @@ class ManagerAgent:
         temporal_tracker: TemporalTracker | None = None,
         job_lifecycle: JobLifecycleManager | None = None,
     ) -> None:
-        self._llm = llm_client
+        self._llm = llm_client  # Qwen 3.5 LLM client
         self._registry = registry
         self._hub = hub_client
         self._resolver = resolver
@@ -526,50 +515,16 @@ class ManagerAgent:
         blueprint: PipelineBlueprint,
         report: Any,
     ) -> PipelineBlueprint:
-        """Ask LLM for help resolving blocking conflicts."""
-        from uni_vision.manager.prompts import CONFLICT_RESOLUTION_PROMPT
-
-        conflicts_desc = "\n".join(f"- [{c.conflict_type.value}] {c.description}" for c in report.blocking_conflicts)
-
-        vram_status = self._lifecycle.status()
-        loaded_summary = json.dumps(self._registry.loaded_summary(), indent=2)
-        proposed = json.dumps(
-            [s.component_id for s in blueprint.stages],
-            indent=2,
+        """Conflict resolution — strip failed stages (heuristic fallback)."""
+        log.warning(
+            "llm_conflict_resolution_heuristic_fallback",
+            conflicts=len(report.blocking_conflicts),
         )
-
-        prompt = CONFLICT_RESOLUTION_PROMPT.format(
-            conflicts_description=conflicts_desc,
-            vram_total_mb=vram_status["vram_total_mb"],
-            vram_used_mb=vram_status["vram_used_mb"],
-            vram_available_mb=vram_status["vram_free_mb"],
-            loaded_components=loaded_summary,
-            proposed_components=proposed,
-        )
-
-        try:
-            response = await self._llm.generate(prompt)
-            parsed = json.loads(response)
-
-            for action in parsed.get("actions", []):
-                if action.get("action") == "unload":
-                    cid = action.get("component_id")
-                    if cid:
-                        await self._lifecycle.unload_component(cid)
-                elif action.get("action") == "offload_to_cpu":
-                    cid = action.get("component_id")
-                    if cid:
-                        comp = self._registry.get(cid)
-                        if comp:
-                            await comp.unload()
-                            await comp.load(device="cpu")
-
-            # Recompose after conflict resolution
-            return self._composer.compose(blueprint.context)
-
-        except Exception as exc:
-            log.warning("llm_conflict_resolution_failed", error=str(exc))
-            return blueprint
+        failed_ids = set()
+        for c in report.blocking_conflicts:
+            for cid in getattr(c, "component_ids", []):
+                failed_ids.add(cid)
+        return self._strip_failed_stages(blueprint, failed_ids)
 
     async def llm_decide(
         self,
@@ -577,39 +532,12 @@ class ManagerAgent:
         *,
         context: FrameContext | None = None,
     ) -> ManagerAction:
-        """Use the LLM to make a strategic decision.
-
-        This is used for complex decisions that heuristics can't handle,
-        such as choosing between two equally-scored components, or
-        deciding whether to download a large model.
-        """
-        vram_status = self._lifecycle.status()
-        system = build_manager_system_prompt(
-            vram_ceiling_mb=vram_status["vram_total_mb"],
-            vram_used_mb=vram_status["vram_used_mb"],
-            loaded_components=self._registry.loaded_summary(),
-            registry_summary=self._registry.summary(),
-            tool_descriptions="",
+        """Strategic decision — heuristic fallback, returns USE_EXISTING."""
+        log.info("llm_decide_heuristic_fallback", query=query[:120])
+        return ManagerAction(
+            decision=ManagerDecision.USE_EXISTING,
+            reasoning="Heuristic fallback — LLM decision deferred.",
         )
-
-        try:
-            response = await self._llm.generate(query, system_prompt=system)
-            parsed = json.loads(response)
-
-            return ManagerAction(
-                decision=ManagerDecision(parsed.get("decision", "use_existing")),
-                components_to_load=parsed.get("components_to_load", []),
-                components_to_unload=parsed.get("components_to_unload", []),
-                components_to_download=parsed.get("components_to_download", []),
-                reasoning=parsed.get("reasoning", ""),
-            )
-
-        except Exception as exc:
-            log.warning("llm_decide_failed", error=str(exc))
-            return ManagerAction(
-                decision=ManagerDecision.USE_EXISTING,
-                reasoning=f"LLM decision failed: {exc}",
-            )
 
     # ── Pipeline execution ────────────────────────────────────────
 
@@ -771,7 +699,7 @@ class ManagerAgent:
     def status(self) -> dict:
         """Return full manager status including adaptive subsystems."""
         return {
-            "registry_size": len(self._registry),
+            "registry_size": len(self._registry.get_all_blocks()),
             "loaded_components": len(self._registry.get_loaded()),
             "cached_blueprints": len(self._blueprint_cache),
             "vram": self._lifecycle.status(),

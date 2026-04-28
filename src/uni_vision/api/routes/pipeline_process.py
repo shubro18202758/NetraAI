@@ -40,6 +40,16 @@ class ProcessRequest(BaseModel):
     fps_target: int = 3
 
 
+class AutonomousRequest(BaseModel):
+    """Request body for the autonomous anomaly detection endpoint."""
+
+    prompt: str
+    source_url: str
+    max_frames: int = 300
+    stop_on_first_anomaly: bool = False
+    workflow_context: dict | None = None
+
+
 # ── Endpoints ─────────────────────────────────────────────────────
 
 
@@ -261,6 +271,129 @@ async def _wait_for_completion(
         logger.info("video_processing_completed job_id=%s elapsed=%.0fs", job_id, elapsed)
     except Exception:
         logger.exception("video_processing_error job_id=%s", job_id)
+
+
+# ── Autonomous pipeline endpoint ─────────────────────────────────
+
+
+@router.post("/autonomous", status_code=202)
+async def start_autonomous(
+    request: Request,
+    body: AutonomousRequest,
+) -> dict[str, Any]:
+    """Start Qwen 3.5 autonomous anomaly detection.
+
+    The swarm analyses the prompt, plans the detection strategy, dynamically
+    downloads models/packages, processes the video, and produces a
+    structured analysis.  Progress is broadcast over ``/ws/pipeline``
+    as ``autonomous_*`` events.
+    """
+    # Validate video file
+    source_path = Path(body.source_url)
+    if not source_path.exists():
+        raise HTTPException(
+            status_code=404,
+            detail=f"Video file not found: {body.source_url}",
+        )
+
+    job_id = uuid.uuid4().hex[:12]
+
+    # Build the LLM client from app config
+    from uni_vision.agent.llm_client import build_ollama_client
+
+    config = getattr(request.app.state, "config", None)
+    if config is None:
+        raise HTTPException(status_code=503, detail="App config not available")
+
+    swarm = getattr(request.app.state, "swarm", None)
+    # The autonomous pipeline runs Planner → VisionScout → Risk/Anomaly/Domain
+    # consensus internally; we hand it a Planner-role adapter and let the
+    # AutonomousPipelineAgent fan out per stage via the swarm directly.
+    llm_client = build_ollama_client(
+        config, role="Planner", consensus=True, swarm=swarm
+    )
+
+    # Get the singleton broadcaster
+    from uni_vision.orchestrator.pipeline_events import pipeline_broadcaster
+
+    # Create the autonomous agent
+    from uni_vision.agent.autonomous_pipeline import AutonomousPipelineAgent
+
+    agent = AutonomousPipelineAgent(
+        llm_client=llm_client,
+        broadcaster=pipeline_broadcaster,
+    )
+
+    # Track the job
+    _active_jobs[job_id] = {
+        "job_id": job_id,
+        "camera_id": f"autonomous-{job_id}",
+        "source_url": str(source_path),
+        "status": "autonomous_running",
+    }
+
+    # Run as background task
+    asyncio.create_task(
+        _run_autonomous(agent, body, str(source_path.resolve()), job_id),
+    )
+
+    logger.info(
+        "autonomous_started job_id=%s prompt=%s source=%s",
+        job_id, body.prompt[:80], str(source_path),
+    )
+
+    return {
+        "job_id": job_id,
+        "status": "autonomous_running",
+        "prompt": body.prompt,
+        "source_url": str(source_path),
+    }
+
+
+async def _run_autonomous(
+    agent: Any,
+    body: AutonomousRequest,
+    video_path: str,
+    job_id: str,
+) -> None:
+    """Background coroutine for the autonomous pipeline."""
+    try:
+        result = await agent.run(
+            prompt=body.prompt,
+            video_path=video_path,
+            job_id=job_id,
+            max_frames=body.max_frames,
+            stop_on_first_anomaly=body.stop_on_first_anomaly,
+            workflow_context=body.workflow_context,
+        )
+
+        job = _active_jobs.get(job_id)
+        if job is not None:
+            job["status"] = "completed" if not result.error else "error"
+            job["result"] = result.to_dict()
+
+        logger.info(
+            "autonomous_completed job_id=%s phases=%s elapsed=%.0fms",
+            job_id,
+            result.phases_completed,
+            result.total_elapsed_ms,
+        )
+    except Exception:
+        logger.exception("autonomous_error job_id=%s", job_id)
         job = _active_jobs.get(job_id)
         if job is not None:
             job["status"] = "error"
+
+
+@router.get("/autonomous/{job_id}")
+async def get_autonomous_result(job_id: str) -> dict[str, Any]:
+    """Get the result of an autonomous pipeline run."""
+    job = _active_jobs.get(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return {
+        "job_id": job["job_id"],
+        "status": job["status"],
+        "source_url": job["source_url"],
+        "result": job.get("result"),
+    }

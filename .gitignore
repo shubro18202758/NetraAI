@@ -44,3 +44,8 @@ backend.log
 # ── Environment ──────────────────────────────────────────────────
 .env
 !.env.example
+
+# ── Secrets (Gemini API key, optional model creds, etc.) ────────
+secrets/
+!secrets/README.md
+!secrets/.gitkeep

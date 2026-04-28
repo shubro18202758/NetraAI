@@ -90,7 +90,7 @@ export function BlockNode({ data, selected }: NodeProps<GraphBlock>) {
   if (!definition) {
     return (
       <div
-        className="flex items-center justify-center rounded-lg border border-slate-700/50 bg-[#141C2B] text-slate-400 shadow"
+        className="flex items-center justify-center rounded-lg border border-orange-200 bg-orange-100 text-stone-400 shadow"
         style={{ width: 264, height: 72 }}
       >
         <Loader2 size={14} className="mr-2 animate-spin" />
@@ -136,18 +136,18 @@ export function BlockNode({ data, selected }: NodeProps<GraphBlock>) {
   /* Status indicator */
   const statusDot = (() => {
     if (executionState === "running")
-      return <Loader2 size={12} className="text-blue-400 animate-spin" />;
+      return <Loader2 size={12} className="text-orange-600 animate-spin" />;
     if (executionState === "success")
-      return <div className="flex h-4.5 w-4.5 items-center justify-center rounded-full bg-emerald-500/15"><Check size={10} className="text-emerald-400" strokeWidth={2.5} /></div>;
+      return <div className="flex h-4.5 w-4.5 items-center justify-center rounded-full bg-amber-500/15"><Check size={10} className="text-amber-600" strokeWidth={2.5} /></div>;
     if (executionState === "error")
       return <div className="flex h-4.5 w-4.5 items-center justify-center rounded-full bg-red-500/15"><CircleX size={10} className="text-red-400" /></div>;
     if (executionState === "queued")
-      return <div className="flex h-4.5 w-4.5 items-center justify-center rounded-full bg-slate-700/50"><Play size={9} className="text-slate-400" /></div>;
+      return <div className="flex h-4.5 w-4.5 items-center justify-center rounded-full bg-orange-500"><Play size={9} className="text-stone-400" /></div>;
     if (hasInstruction && isFullyConfigured)
-      return <div className="h-2 w-2 rounded-full bg-emerald-400/80" />;
+      return <div className="h-2 w-2 rounded-full bg-amber-400/80" />;
     if (hasInstruction)
       return <div className="h-2 w-2 rounded-full bg-amber-400/70" />;
-    return <div className="h-2 w-2 rounded-full bg-slate-600" />;
+    return <div className="h-2 w-2 rounded-full bg-stone-300" />;
   })();
 
   /* Border styling based on state */
@@ -165,13 +165,13 @@ export function BlockNode({ data, selected }: NodeProps<GraphBlock>) {
     <div
       className={`n8n-node group relative rounded-lg transition-all duration-200 ${
         selected
-          ? "ring-1 ring-slate-400/40 shadow-lg shadow-black/20"
-          : "shadow-md shadow-black/15 hover:shadow-lg hover:shadow-black/25"
+          ? "ring-2 ring-orange-400 shadow-lg shadow-orange-300/30"
+          : "shadow-md shadow-orange-200/20 hover:shadow-lg hover:shadow-orange-300/30"
       } ${isRunning ? "exec-running" : ""}`}
       style={{
         width: 264,
-        background: "#141C2B",
-        border: `1px solid ${borderColor}`,
+        background: "#FFFFFF",
+        border: `1.5px solid ${borderColor}`,
       }}
       onDoubleClick={(e) => { e.stopPropagation(); openInspector(); }}
       onContextMenu={handleContextMenu}
@@ -179,12 +179,12 @@ export function BlockNode({ data, selected }: NodeProps<GraphBlock>) {
       {/* Hover actions */}
       <div className="absolute -top-2 -right-2 z-50 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
         <button
-          className="flex h-5 w-5 items-center justify-center rounded-md bg-slate-800 border border-slate-600/40 text-slate-400 hover:bg-slate-700 hover:text-white transition-colors"
+          className="flex h-5 w-5 items-center justify-center rounded-md bg-orange-50 border border-orange-200 text-stone-400 hover:bg-stone-200 hover:text-white transition-colors"
           title="Duplicate"
           onClick={(e) => { e.stopPropagation(); duplicateBlock(data.id); }}
         ><Copy size={9} /></button>
         <button
-          className="flex h-5 w-5 items-center justify-center rounded-md bg-slate-800 border border-slate-600/40 text-slate-400 hover:bg-red-900/80 hover:text-red-300 transition-colors"
+          className="flex h-5 w-5 items-center justify-center rounded-md bg-orange-50 border border-orange-200 text-stone-400 hover:bg-red-100 hover:text-red-600 transition-colors"
           title="Delete"
           onClick={(e) => { e.stopPropagation(); removeBlock(data.id); }}
         ><Trash2 size={9} /></button>
@@ -195,7 +195,7 @@ export function BlockNode({ data, selected }: NodeProps<GraphBlock>) {
 
       {/* Running progress indicator */}
       {isRunning && (
-        <div className="h-[1.5px] w-full overflow-hidden bg-slate-800">
+        <div className="h-[1.5px] w-full overflow-hidden bg-orange-50">
           <div className="node-progress-bar h-full" style={{ backgroundColor: catColor, opacity: 0.8 }} />
         </div>
       )}
@@ -214,7 +214,7 @@ export function BlockNode({ data, selected }: NodeProps<GraphBlock>) {
             {editingLabel ? (
               <input
                 ref={labelRef}
-                className="w-full bg-transparent text-[13px] font-semibold text-slate-100 outline-none border-b border-slate-500/50 pb-0.5"
+                className="w-full bg-transparent text-[13px] font-semibold text-stone-900 outline-none border-b border-orange-200 pb-0.5"
                 value={labelDraft}
                 onChange={(e) => setLabelDraft(e.target.value)}
                 onBlur={commitLabel}
@@ -225,7 +225,7 @@ export function BlockNode({ data, selected }: NodeProps<GraphBlock>) {
               />
             ) : (
               <p
-                className="text-[13px] font-semibold text-slate-200 truncate cursor-text leading-tight"
+                className="text-[13px] font-semibold text-stone-800 truncate cursor-text leading-tight"
                 onClick={(e) => { e.stopPropagation(); setEditingLabel(true); }}
                 title="Click to rename"
               >{data.label}</p>
@@ -240,7 +240,7 @@ export function BlockNode({ data, selected }: NodeProps<GraphBlock>) {
         {/* Instruction preview */}
         {hasInstruction ? (
           <p
-            className="mt-2.5 text-[11px] text-slate-400 leading-relaxed line-clamp-2 cursor-pointer hover:text-slate-300 transition-colors"
+            className="mt-2.5 text-[11px] text-stone-400 leading-relaxed line-clamp-2 cursor-pointer hover:text-stone-700 transition-colors"
             onClick={(e) => { e.stopPropagation(); openInspector(); }}
             title={instruction}
           >
@@ -248,7 +248,7 @@ export function BlockNode({ data, selected }: NodeProps<GraphBlock>) {
           </p>
         ) : (
           <p
-            className="mt-2.5 text-[11px] text-slate-600 italic cursor-pointer hover:text-slate-400 transition-colors"
+            className="mt-2.5 text-[11px] text-stone-400 italic cursor-pointer hover:text-stone-400 transition-colors"
             onClick={(e) => { e.stopPropagation(); openInspector(); }}
           >
             Add instruction…
@@ -258,7 +258,7 @@ export function BlockNode({ data, selected }: NodeProps<GraphBlock>) {
         {/* Config dots — small, inline */}
         {totalConfig > 0 && (
           <div className="mt-2 flex items-center gap-1.5">
-            <span className="text-[9px] text-slate-600 font-medium">Config</span>
+            <span className="text-[9px] text-stone-400 font-medium">Config</span>
             <div className="flex gap-0.5">
               {nonInstructionFields.map((f, i) => (
                 <div
@@ -266,28 +266,28 @@ export function BlockNode({ data, selected }: NodeProps<GraphBlock>) {
                   className="h-1.5 w-1.5 rounded-full"
                   style={{
                     backgroundColor: i < configuredCount
-                      ? (isFullyConfigured ? "#4ade80" : "#facc15")
-                      : "#334155",
+                      ? (isFullyConfigured ? "#fbbf24" : "#facc15")
+                      : "#E8D5C4",
                   }}
                 />
               ))}
             </div>
-            <span className="text-[9px] text-slate-600 tabular-nums">{configuredCount}/{totalConfig}</span>
+            <span className="text-[9px] text-stone-400 tabular-nums">{configuredCount}/{totalConfig}</span>
           </div>
         )}
 
         {/* Metrics row — minimal */}
         <div className="mt-2 flex items-center gap-3 text-[10px]">
-          <span className={`flex items-center gap-1 tabular-nums ${isRunning ? "text-slate-300" : "text-slate-600"}`}>
-            <Zap size={9} className={isRunning ? "text-blue-400" : "text-slate-600"} />
+          <span className={`flex items-center gap-1 tabular-nums ${isRunning ? "text-stone-700" : "text-stone-400"}`}>
+            <Zap size={9} className={isRunning ? "text-orange-600" : "text-stone-400"} />
             {isRunning ? metrics.fps : `~${metrics.fps}`} fps
           </span>
-          <span className={`flex items-center gap-1 tabular-nums ${isRunning ? "text-slate-300" : "text-slate-600"}`}>
+          <span className={`flex items-center gap-1 tabular-nums ${isRunning ? "text-stone-700" : "text-stone-400"}`}>
             <Clock size={9} />
             {metrics.latency}ms
           </span>
           {isActive && metrics.frames > 0 && (
-            <span className="flex items-center gap-1 tabular-nums text-slate-500">
+            <span className="flex items-center gap-1 tabular-nums text-stone-500">
               <Activity size={9} />
               {metrics.frames}
             </span>
@@ -297,7 +297,7 @@ export function BlockNode({ data, selected }: NodeProps<GraphBlock>) {
 
       {/* Ports */}
       {(definition.inputs.length > 0 || definition.outputs.length > 0) && (
-        <div className="border-t border-slate-700/20 px-2.5 py-1.5">
+        <div className="border-t border-orange-200 px-2.5 py-1.5">
           <div className="flex justify-between">
             <div className="space-y-0.5">
               {definition.inputs.map((port) => <BlockPort key={port.id} port={port} />)}
@@ -312,15 +312,15 @@ export function BlockNode({ data, selected }: NodeProps<GraphBlock>) {
       )}
 
       {/* Footer */}
-      <div className="flex items-center justify-between border-t border-slate-700/15 px-3.5 py-1.5 rounded-b-lg bg-[#111827]/60">
+      <div className="flex items-center justify-between border-t border-orange-200 px-3.5 py-1.5 rounded-b-lg bg-orange-50">
         <div className="flex items-center gap-2">
-          <span className={`text-[10px] font-medium ${
-            executionState === "running" ? "text-blue-400" :
-            executionState === "success" ? "text-emerald-400/80" :
+          <span className={`text-[10px] font-bold ${
+            executionState === "running" ? "text-orange-600" :
+            executionState === "success" ? "text-amber-600/80" :
             executionState === "error" ? "text-red-400/80" :
-            executionState === "queued" ? "text-slate-400" :
-            hasInstruction && isFullyConfigured ? "text-emerald-500/60" :
-            hasInstruction ? "text-amber-500/60" : "text-slate-600"
+            executionState === "queued" ? "text-stone-400" :
+            hasInstruction && isFullyConfigured ? "text-amber-500/60" :
+            hasInstruction ? "text-amber-500/60" : "text-stone-400"
           }`}>
             {executionState === "running" ? "Processing" :
              executionState === "success" ? "Complete" :
@@ -332,16 +332,16 @@ export function BlockNode({ data, selected }: NodeProps<GraphBlock>) {
           {(connInfo.inbound > 0 || connInfo.outbound > 0) && (
             <div className="flex items-center gap-1">
               {connInfo.inbound > 0 && (
-                <span className="text-[9px] tabular-nums text-slate-600">{connInfo.inbound}↓</span>
+                <span className="text-[9px] tabular-nums text-stone-400">{connInfo.inbound}↓</span>
               )}
               {connInfo.outbound > 0 && (
-                <span className="text-[9px] tabular-nums text-slate-600">{connInfo.outbound}↑</span>
+                <span className="text-[9px] tabular-nums text-stone-400">{connInfo.outbound}↑</span>
               )}
             </div>
           )}
         </div>
         <button
-          className="text-[10px] font-medium text-slate-500 hover:text-slate-300 transition-colors"
+          className="text-[10px] font-bold text-orange-500 hover:text-orange-700 transition-colors"
           onClick={(e) => { e.stopPropagation(); openInspector(); }}
         >Edit</button>
       </div>

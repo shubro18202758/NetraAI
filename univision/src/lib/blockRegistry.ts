@@ -117,9 +117,8 @@ async function _doLoad(): Promise<void> {
         }
       }
       // Merge: static defaults as base, backend data overrides by type.
-      // This ensures block types only defined in the frontend (used by the
-      // workflow designer) are always available even if the backend hasn't
-      // registered them yet.
+      // This ensures block types only defined in the frontend are always
+      // available even if the backend hasn't registered them yet.
       const byType = new Map<string, BlockDefinition>();
       for (const b of STATIC_BLOCK_DEFAULTS) byType.set(b.type, b);
       for (const b of data) byType.set(b.type, b);

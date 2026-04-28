@@ -68,11 +68,11 @@ export function CanvasToolbar() {
   }
 
   return (
-    <div className="absolute left-3 top-3 z-10 flex items-center gap-0.5 rounded-md bg-[#111827]/95 backdrop-blur px-1 py-0.5 border border-slate-700/40">
+    <div className="absolute left-3 top-3 z-10 flex items-center gap-0.5 rounded-md bg-white backdrop-blur shadow-md shadow-yellow-300/30 px-1 py-0.5 border-2 border-yellow-400">
       <button
         title="Add new block (double-click canvas)"
         onClick={() => openQuickAdd({ x: 400, y: 300 }, { x: 200, y: 200 })}
-        className="flex items-center rounded px-1.5 py-1 text-slate-400 hover:bg-slate-700/40 hover:text-slate-200 transition-colors"
+        className="flex items-center rounded px-1.5 py-1 text-stone-400 hover:bg-yellow-100 hover:text-stone-800 transition-colors"
       >
         <Plus size={13} />
       </button>
@@ -80,7 +80,7 @@ export function CanvasToolbar() {
         title="Duplicate selected (Ctrl+D)"
         disabled={!selectedBlockId}
         onClick={() => selectedBlockId && duplicateBlock(selectedBlockId)}
-        className="flex items-center rounded px-1.5 py-1 text-slate-400 hover:bg-slate-700/40 hover:text-slate-200 transition-colors disabled:opacity-20"
+        className="flex items-center rounded px-1.5 py-1 text-stone-400 hover:bg-yellow-100 hover:text-stone-800 transition-colors disabled:opacity-20"
       >
         <Copy size={13} />
       </button>
@@ -88,12 +88,12 @@ export function CanvasToolbar() {
         title="Delete selected (Del)"
         disabled={!selectedBlockId}
         onClick={() => selectedBlockId && removeBlock(selectedBlockId)}
-        className="flex items-center rounded px-1.5 py-1 text-slate-400 hover:bg-slate-700/40 hover:text-slate-200 transition-colors disabled:opacity-20"
+        className="flex items-center rounded px-1.5 py-1 text-stone-400 hover:bg-yellow-100 hover:text-stone-800 transition-colors disabled:opacity-20"
       >
         <Trash2 size={13} />
       </button>
 
-      <div className="mx-0.5 h-4 w-px bg-slate-700/50" />
+      <div className="mx-0.5 h-4 w-px bg-orange-500" />
 
       {/* Layout algorithms — icon only */}
       {LAYOUT_ALGORITHMS.map(({ value, label }) => (
@@ -103,26 +103,26 @@ export function CanvasToolbar() {
           onClick={() => { setLayoutMode(value); reLayout(value); }}
           className={`rounded p-1 transition-colors ${
             layoutMode === value
-              ? "bg-slate-700/60 text-slate-200"
-              : "text-slate-500 hover:bg-slate-700/30 hover:text-slate-300"
+              ? "bg-yellow-200 text-yellow-800"
+              : "text-stone-500 hover:bg-yellow-100/40 hover:text-stone-700"
           }`}
         >
           {ICONS[value]}
         </button>
       ))}
 
-      <div className="mx-0.5 h-4 w-px bg-slate-700/50" />
+      <div className="mx-0.5 h-4 w-px bg-orange-500" />
       <button
         title="Re-apply layout"
         onClick={() => reLayout()}
-        className="rounded p-1 text-slate-500 hover:bg-slate-700/30 hover:text-slate-300 transition-colors"
+        className="rounded p-1 text-stone-500 hover:bg-stone-200/30 hover:text-stone-700 transition-colors"
       >
         <RotateCcw size={12} />
       </button>
       {blocks.length > 0 && (
         <>
-          <div className="mx-0.5 h-4 w-px bg-slate-700/50" />
-          <span className="text-[10px] text-slate-600 tabular-nums select-none px-0.5">
+          <div className="mx-0.5 h-4 w-px bg-orange-500" />
+          <span className="text-[10px] text-stone-400 tabular-nums select-none px-0.5">
             {blocks.length}n·{connections.length}e
           </span>
           <div className="relative">
@@ -131,17 +131,17 @@ export function CanvasToolbar() {
               onClick={() => setShowHealth(!showHealth)}
               className={`rounded p-1 transition-colors ${
                 health.ok
-                  ? "text-emerald-500/50 hover:bg-emerald-500/10"
-                  : "text-amber-400/70 hover:bg-amber-500/10"
+                  ? "text-amber-500/50 hover:bg-amber-500/10"
+                  : "text-amber-600/70 hover:bg-amber-500/10"
               }`}
             >
               {health.ok ? <ShieldCheck size={12} /> : <AlertTriangle size={12} />}
             </button>
             {showHealth && !health.ok && (
-              <div className="absolute top-full left-0 mt-1 w-56 rounded-md bg-[#111827] border border-slate-700/50 p-2 shadow-lg z-50">
-                <p className="text-[10px] font-medium text-amber-400/80 mb-1">Pipeline Warnings</p>
+              <div className="absolute top-full left-0 mt-1 w-56 rounded-md bg-white border border-orange-200 p-2 shadow-lg z-50">
+                <p className="text-[10px] font-medium text-amber-600/80 mb-1">Pipeline Warnings</p>
                 {health.warnings.map((w) => (
-                  <p key={w} className="text-[10px] text-slate-400 leading-relaxed">• {w}</p>
+                  <p key={w} className="text-[10px] text-stone-400 leading-relaxed">• {w}</p>
                 ))}
               </div>
             )}

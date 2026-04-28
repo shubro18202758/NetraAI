@@ -185,7 +185,6 @@ def _build_manager_agent(
     Imports are deferred to keep the container lightweight when the
     manager is disabled.
     """
-    from uni_vision.agent.llm_client import AgentLLMClient
     from uni_vision.components.base import (
         ComponentCapability,
     )
@@ -216,6 +215,20 @@ def _build_manager_agent(
     from uni_vision.manager.temporal_tracker import TemporalTracker
 
     mgr_cfg = config.manager
+
+    # 0. Build LLM client (local Ollama — Qwen 3.5 9B Q4_K_M)
+    from uni_vision.agent.llm_client import build_ollama_client
+
+    agent_cfg = getattr(config, "agent", None)
+    llm_client = None
+    if agent_cfg and agent_cfg.enabled:
+        llm_client = build_ollama_client(config)
+        ollama_cfg = getattr(config, "ollama", None)
+        logger.info(
+            "ollama_llm_client_created model=%s base_url=%s",
+            getattr(ollama_cfg, "model", "qwen3.5:9b-q4_K_M"),
+            getattr(ollama_cfg, "base_url", "http://localhost:11434"),
+        )
 
     # 1. Component Registry
     registry = ComponentRegistry()
@@ -293,15 +306,14 @@ def _build_manager_agent(
     lifecycle = LifecycleManager(
         registry,
         vram_total_mb=mgr_cfg.vram_total_mb,
-        vram_reserved_mb=mgr_cfg.vram_reserved_for_llm_mb,
+        vram_reserved_mb=mgr_cfg.vram_reserved_mb,
         device=f"cuda:{config.hardware.cuda_device_index}",
         gpu_profiler=gpu_profiler,
     )
 
-    # 5. Dependency Conflict Resolver (LLM-driven pip version conflict resolution)
+    # 5. Dependency Conflict Resolver
     #    Created early so it's ready before ComponentResolver uses it.
-    #    LLM client is wired in after _LLMAdapter is built (deferred set below).
-    dep_resolver = DependencyConflictResolver(llm_client=None)
+    dep_resolver = DependencyConflictResolver(llm_client=llm_client)
 
     # 5b. Component Resolver (with lifecycle for auto-loading after provision)
     resolver = ComponentResolver(
@@ -319,34 +331,7 @@ def _build_manager_agent(
         vram_limit_mb=lifecycle.vram_budget_mb,
     )
 
-    # 7. Context Analyzer (uses LLM for deep analysis)
-    #    The manager modules expect .generate(prompt, system_prompt=)
-    #    while AgentLLMClient exposes .chat(messages).  Bridge the gap.
-    _raw_llm = AgentLLMClient(config.ollama, timeout_s=mgr_cfg.http_timeout_s)
-
-    class _LLMAdapter:
-        """Thin adapter: generate(prompt, system_prompt) → chat(messages)."""
-
-        def __init__(self, client: AgentLLMClient) -> None:
-            self._c = client
-
-        async def generate(
-            self,
-            prompt: str,
-            system_prompt: str | None = None,
-        ) -> str:
-            msgs: list[dict[str, str]] = []
-            if system_prompt:
-                msgs.append({"role": "system", "content": system_prompt})
-            msgs.append({"role": "user", "content": prompt})
-            resp = await self._c.chat(msgs)
-            return resp.content
-
-    llm_client = _LLMAdapter(_raw_llm)
-
-    # Wire LLM into the dependency resolver (created earlier before LLM adapter)
-    dep_resolver._llm = llm_client
-
+    # 7. Context Analyzer (heuristic scene classification — no LLM)
     from uni_vision.manager.schemas import SceneType as _SceneType
 
     context_analyzer = ContextAnalyzer(

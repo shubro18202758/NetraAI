@@ -8,6 +8,7 @@ export const CATEGORY_COLORS: Record<string, string> = {
   OCR: "#4ade80",
   PostProcessing: "#facc15",
   Output: "#60a5fa",
+  AI: "#a78bfa",
   Utility: "#94a3b8",
 };
 

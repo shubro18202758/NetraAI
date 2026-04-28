@@ -1,6 +1,11 @@
 import { create } from "zustand";
-import type { AgentStreamFrame } from "../types/api";
-import { sendAgentChat } from "../services/api";
+import type { AgentStreamFrame, AssistantTurn } from "../types/api";
+import {
+  sendAgentChat,
+  streamAgentChat,
+  sendAssistantChat,
+  streamAssistantChat,
+} from "../services/api";
 import {
   connectAgentStream,
   sendAgentMessage,
@@ -18,6 +23,7 @@ export interface ChatMessage {
   agentRole?: string;
   steps?: AgentStreamFrame[];
   streaming?: boolean;
+  suggestions?: string[];
 }
 
 interface ChatState {
@@ -32,6 +38,9 @@ interface ChatState {
 
   /** Send via WebSocket (streaming) */
   sendStream: (message: string) => void;
+
+  /** Send via SSE (streaming with better reliability) */
+  sendSSE: (message: string) => Promise<void>;
 
   /** Toggle between REST and WS streaming */
   setStreamMode: (mode: boolean) => void;
@@ -60,9 +69,19 @@ export const useChatStore = create<ChatState>((set, get) => ({
     };
     set((s) => ({ messages: [...s.messages, userMsg], sending: true }));
 
+    // Build short multi-turn history for Gemini context.
+    const history: AssistantTurn[] = get()
+      .messages.filter((m) => m.role === "user" || m.role === "assistant")
+      .slice(-10)
+      .map((m) => ({
+        role: m.role === "user" ? "user" : "assistant",
+        content: m.content,
+      }));
+
     try {
-      const res = await sendAgentChat({
+      const res = await sendAssistantChat({
         message,
+        history,
         session_id: get().sessionId ?? undefined,
       });
       const assistantMsg: ChatMessage = {
@@ -70,8 +89,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
         role: "assistant",
         content: res.answer,
         timestamp: Date.now(),
-        intent: res.intent ?? undefined,
-        agentRole: res.agent_role ?? undefined,
+        suggestions: res.suggestions,
+        agentRole: res.model,
       };
       set((s) => ({
         messages: [...s.messages, assistantMsg],
@@ -82,7 +101,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       const errMsg: ChatMessage = {
         id: crypto.randomUUID(),
         role: "system",
-        content: e instanceof Error ? e.message : "Failed to reach agent",
+        content: e instanceof Error ? e.message : "Failed to reach assistant",
         timestamp: Date.now(),
       };
       set((s) => ({ messages: [...s.messages, errMsg], sending: false }));
@@ -90,13 +109,18 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   sendStream: (message) => {
+    // The landing-page assistant uses Gemini SSE rather than the Qwen
+    // agent WebSocket.  Delegate to sendSSE for a unified streaming UX.
+    void get().sendSSE(message);
+  },
+
+  sendSSE: async (message) => {
     const userMsg: ChatMessage = {
       id: crypto.randomUUID(),
       role: "user",
       content: message,
       timestamp: Date.now(),
     };
-    streamBuffer = [];
     const placeholderId = crypto.randomUUID();
     const placeholder: ChatMessage = {
       id: placeholderId,
@@ -104,10 +128,81 @@ export const useChatStore = create<ChatState>((set, get) => ({
       content: "",
       timestamp: Date.now(),
       streaming: true,
-      steps: [],
     };
     set((s) => ({ messages: [...s.messages, userMsg, placeholder], sending: true }));
-    sendAgentMessage(message, get().sessionId ?? undefined);
+
+    const history: AssistantTurn[] = get()
+      .messages.filter((m) => m.role === "user" || m.role === "assistant")
+      .slice(-10)
+      .map((m) => ({
+        role: m.role === "user" ? "user" : "assistant",
+        content: m.content,
+      }));
+
+    try {
+      for await (const { event, data } of streamAssistantChat({
+        message,
+        history,
+        session_id: get().sessionId ?? undefined,
+      })) {
+        if (event === "delta") {
+          const piece = (data.content as string) ?? "";
+          if (!piece) continue;
+          set((s) => {
+            const msgs = [...s.messages];
+            const idx = msgs.findIndex((m) => m.id === placeholderId);
+            if (idx !== -1) {
+              msgs[idx] = { ...msgs[idx], content: msgs[idx].content + piece };
+            }
+            return { messages: msgs };
+          });
+        } else if (event === "done") {
+          const finalAnswer = (data.answer as string) ?? "";
+          const suggestions = (data.suggestions as string[]) ?? [];
+          set((s) => {
+            const msgs = [...s.messages];
+            const idx = msgs.findIndex((m) => m.id === placeholderId);
+            if (idx !== -1) {
+              msgs[idx] = {
+                ...msgs[idx],
+                content: finalAnswer || msgs[idx].content,
+                streaming: false,
+                suggestions,
+                agentRole: (data.model as string) ?? msgs[idx].agentRole,
+              };
+            }
+            return {
+              messages: msgs,
+              sending: false,
+              sessionId: (data.session_id as string) ?? s.sessionId,
+            };
+          });
+        } else if (event === "error") {
+          set((s) => {
+            const msgs = [...s.messages];
+            const idx = msgs.findIndex((m) => m.id === placeholderId);
+            if (idx !== -1) {
+              msgs[idx] = {
+                ...msgs[idx],
+                content: (data.message as string) ?? "Assistant error",
+                streaming: false,
+              };
+            }
+            return { messages: msgs, sending: false };
+          });
+        }
+      }
+    } catch (e) {
+      const errContent = e instanceof Error ? e.message : "SSE stream failed";
+      set((s) => {
+        const msgs = [...s.messages];
+        const idx = msgs.findIndex((m) => m.id === placeholderId);
+        if (idx !== -1) {
+          msgs[idx] = { ...msgs[idx], content: errContent, streaming: false };
+        }
+        return { messages: msgs, sending: false };
+      });
+    }
   },
 
   setStreamMode: (mode) => set({ streamMode: mode }),
